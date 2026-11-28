@@ -20,9 +20,15 @@
   var site = clone(window.SITE_DEFAULTS);
   try { var c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c && c.v === 2) site = c; } catch (e) {}
   var DEF = window.SITE_DEFAULTS;
+  var OLD_CONTACT = "Easy! Email me at [Sahilnaangi225@gmail.com](mailto:Sahilnaangi225@gmail.com), call or WhatsApp on **+91 99909 46934**, connect on [LinkedIn](https://www.linkedin.com/in/mdsahil7860/), or see my storytelling videos on [Instagram](https://www.instagram.com/sahillll.06/). I reply faster than you'd think.";
   var OLD_RESUME = "https://lvugfcfcilmsafhjqlol.supabase.co/storage/v1/object/public/resumes/mrn702hp3rhb/Sahil_Resume.pdf";
   function migrate(s) {
     if (!s.kbV) { s.kb = clone(DEF.kb); s.kbV = DEF.kbV; s.chatFallback = DEF.chatFallback; delete s.chat; }
+    if ((s.kbV || 0) < 2 && s.kb) {
+      s.kb.forEach(function (e) { if (e.q === "How can I contact you?" && e.a === OLD_CONTACT) { var d = DEF.kb.filter(function (x) { return x.q === e.q; })[0]; if (d) { e.a = d.a; e.k = d.k; } } });
+      s.kbV = 2;
+    }
+    if (s.links) s.links.forEach(function (l) { if (l[1] === "https://www.behance.net/") l[1] = "https://www.behance.net/sahilkhan562"; });
     if (s.cur === "Designing @ Primathon\nin India") s.cur = DEF.cur;
     if (s.prev === "Visual design @ Avsar, UI/UX @ Primathon,\nand AI, fintech and sci-fi projects.") s.prev = DEF.prev;
     if (s.jobs && !s.jobs.some(function (j) { return /indegene/i.test(j.org); })) {
