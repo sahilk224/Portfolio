@@ -108,7 +108,9 @@ button{font:inherit;color:inherit}
 .chatp{background:#f5f6f7}
 .ph-head{display:flex;justify-content:space-between;align-items:center;padding:20px 16px 12px}
 .ibtn{border:0;background:transparent;width:28px;height:28px;display:grid;place-items:center;padding:0;color:rgba(50,64,79,.55)}
-.chat-body{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding:0 16px 16px;overflow:auto}
+.chat-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px;padding:0 16px 16px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.chat-body>:first-child{margin-top:auto}
+.panel{min-height:0}
 .sug{text-align:left;border:0;background:transparent;padding:8px 0;display:flex;gap:6px;align-items:flex-start;color:rgba(50,64,79,.8);animation:sug .4s ease-out both;transition:color .15s}
 .sug:hover{color:#e65f2e}
 @keyframes sug{from{opacity:0;filter:blur(4px);transform:translateY(4px)}to{opacity:1;filter:none;transform:none}}
