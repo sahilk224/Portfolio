@@ -9,7 +9,7 @@
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   function md(s) {
     return esc(s)
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|\/[^)\s]*)\)/g, '<a href="$2" target="_blank" rel="noopener" class="ul">$1</a>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|\/[^)\s]*)\)/g, function (_, t, u) { return /^\/work\//.test(u) ? '<a href="' + u + '" data-nav="' + u + '" class="ul">' + t + "</a>" : '<a href="' + u + '" target="_blank" rel="noopener" class="ul">' + t + "</a>"; })
       .replace(/\*\*([^*]+)\*\*/g, '<b style="font-weight:500;color:#32404f">$1</b>')
       .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
   }
@@ -27,6 +27,15 @@
     if ((s.kbV || 0) < 2 && s.kb) {
       s.kb.forEach(function (e) { if (e.q === "How can I contact you?" && e.a === OLD_CONTACT) { var d = DEF.kb.filter(function (x) { return x.q === e.q; })[0]; if (d) { e.a = d.a; e.k = d.k; } } });
       s.kbV = 2;
+    }
+    if ((s.kbV || 0) < 3 && s.kb) {
+      var OLDH = ["ukcao3", "1tyr1q", "z2dr0h", "18hil5y", "2kg4ht", "1g1vpol", "1bqhh4f", "80yzbn", "neljwg", "wvr62p", "vh741v", "1ieah43", "mw0b3x", "d6iqwy", "m2jn5m", "18ul4ch", "17by73u", "1kcm8mj", "32nnwc", "h2tydm", "1lzgbni", "t1s6um", "wj9s4g", "6nih9x", "ag6vtd", "1p1g9dy", "9az9v2", "onksx2", "10y2qwj", "di14q6", "jiprgx", "1cythgu", "19u3004", "18sb3vw"];
+      var hash = function (t) { var x = 5381; for (var c of String(t)) x = ((x * 33) ^ c.codePointAt(0)) >>> 0; return x.toString(36); };
+      var keep = s.kb.filter(function (e) { return OLDH.indexOf(hash(e.a)) < 0; });
+      var keepQ = keep.map(function (e) { return e.q; });
+      s.kb = clone(DEF.kb).filter(function (e) { return keepQ.indexOf(e.q) < 0; }).concat(keep);
+      if (OLDH.indexOf(hash(s.chatFallback)) >= 0) s.chatFallback = DEF.chatFallback;
+      s.kbV = 3;
     }
     if (s.links) s.links.forEach(function (l) { if (l[1] === "https://www.behance.net/") l[1] = "https://www.behance.net/sahilkhan562"; });
     if (s.cur === "Designing @ Primathon\nin India") s.cur = DEF.cur;
