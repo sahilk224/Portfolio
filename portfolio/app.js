@@ -1,737 +1,634 @@
+/* Mohammad Sahil portfolio. Plain JS, no build step. */
 (function () {
   "use strict";
-  let S = window.SITE;
-  const ED = () => !!window.__pfEdit;               // true while the editor is on (not in preview)
-  const vis = a => (a || []).filter(x => x != null && (!x.hidden || ED()));
-  const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const ext = h => /^https?:/.test(h || "") ? ' target="_blank" rel="noopener"' : "";
-  const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(?!\s)(.+?)\*/g, "<i>$1</i>")
-    .replace(/\[(.+?)\]\((.+?)\)/g, (m, t, h) => `<a class="inline-link" href="${h}"${ext(h)}>${t}</a>`).replace(/\n/g, "<br>");
-  // editor hooks: data-e = editable text path, data-li/data-ix = list item, data-lc = list container, data-m = media path
-  const E = (p, ph) => ` data-e="${p}"${ph ? ` data-ph="${esc(ph)}"` : ""}`;
-  const LI = (p, i, g) => ` data-li="${p}" data-ix="${i}"${g ? ` data-g="${g}"` : ""}`;
-  const LC = p => ` data-lc="${p}"`;
-  const ix = (arr, x) => (arr || []).indexOf(x);
-  const show = v => v || ED();                       // optional fields show (empty) while editing
-  const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-
-  /* ---------- icons (drawn for this site) ---------- */
-  const I = {
-    chain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',
-    arrow: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11 11 5M6 5h5v5"/></svg>',
-    chev: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 4 4-4 4"/></svg>',
-    close: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
-    expand: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5h4v4M7.5 14.5h-4v-4M14.5 3.5 10 8M3.5 14.5 8 10"/></svg>',
-    shrink: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 8h-4V4M4 10h4v4M10 8l4.5-4.5M8 10l-4.5 4.5"/></svg>',
-    info: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v4.5"/><circle cx="10" cy="6.5" r=".6" fill="currentColor"/></svg>',
-    cube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>',
-    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
-    heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.4 2.3 4.5 6 4.5c2.2 0 3.6 1.2 4.4 2.4h3.2c.8-1.2 2.2-2.4 4.4-2.4 3.7 0 5.6 3.9 4 7.2C19.5 16.4 12 21 12 21Z"/></svg>',
-    pin: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg>',
-    cap: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3Zm-6 9.2V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.8l-6 3.3-6-3.3Z"/></svg>',
-    instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
-    linkedin: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm3 7v8h2.5v-8H7Zm1.25-4a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8ZM11 10v8h2.5v-4.2c0-1.1.4-1.9 1.5-1.9s1.3.9 1.3 2V18H19v-4.8c0-2.4-1.2-3.4-3-3.4-1.3 0-2.1.6-2.5 1.3V10H11Z"/></svg>',
-    x: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 3h3.1l-6.8 7.8 8 10.2h-6.3l-4.9-6.4L5 21H1.9l7.3-8.3L1.5 3h6.4l4.4 5.9L17.5 3Zm-1.1 16.2h1.7L7.2 4.7H5.4l11 14.5Z"/></svg>',
-    spark: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>',
-    github: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z"/></svg>'
-  };
-
-  const NAMES = { linkedin: "LinkedIn", x: "X", instagram: "Instagram", spark: "Luma", github: "GitHub" };
-
-  /* ---------- media: image / video / gradient placeholder ---------- */
-  // video links: YouTube, Vimeo, Loom -> embedded player; anything else is treated as a video file
-  function vlink(u) {
-    u = String(u || "");
-    let m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);
-    if (m) return { kind: "youtube", id: m[1], thumb: `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` };
-    if ((m = u.match(/vimeo\.com\/(?:.*\/)?(?:video\/)?(\d{5,})/))) return { kind: "vimeo", id: m[1] };
-    if ((m = u.match(/loom\.com\/(?:share|embed)\/([\w]+)/))) return { kind: "loom", id: m[1] };
-    return null;
+  var CFG = window.SITE_CONFIG || {};
+  var CACHE = "pf2-cache";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+  function md(s) {
+    return esc(s)
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener" class="ul">$1</a>')
+      .replace(/\*\*([^*]+)\*\*/g, '<b style="font-weight:500;color:#32404f">$1</b>')
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
   }
-  function embedSrc(v, o) {
-    const auto = o.vAuto !== false && !o.vHover, loop = o.vLoop !== false, sound = !!o.vSound;
-    if (v.kind === "youtube") return `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=${auto || o.vHover ? 1 : 0}&mute=${sound ? 0 : 1}&loop=${loop ? 1 : 0}&playlist=${v.id}&controls=${sound ? 1 : 0}&playsinline=1&rel=0&modestbranding=1`;
-    if (v.kind === "vimeo") return `https://player.vimeo.com/video/${v.id}?autoplay=${auto || o.vHover ? 1 : 0}&muted=${sound ? 0 : 1}&loop=${loop ? 1 : 0}${sound ? "" : "&background=1"}`;
-    return `https://www.loom.com/embed/${v.id}?autoplay=${auto || o.vHover ? 1 : 0}&muted=${sound ? 0 : 1}&hide_owner=true&hide_share=true&hide_title=true&hideEmbedTopBar=true`;
+  function getP(o, path) { return path.split(".").reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
+  function setP(o, path, v) { var ks = path.split("."), last = ks.pop(); var t = ks.reduce(function (a, k) { return a[k]; }, o); t[last] = v; }
+
+  /* ---------- data ---------- */
+  var site = clone(window.SITE_DEFAULTS);
+  try { var c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c && c.v === 2) site = c; } catch (e) {}
+  var ui = { page: "work", slug: null, filter: "All", chat: false, msgs: [], sec: 0, editing: false, canEdit: false, sel: null, sheet: null, addAt: null, composing: false, noteErr: "", status: "ok", login: false, online: 1, notes: null, notesErr: false, drag: null, drop: null };
+  var hist = [], lastSnap = 0, lastPage = null, store = null, sb = null, saveT = null;
+
+  /* ---------- routing ---------- */
+  function parse() {
+    var p = location.pathname.replace(/\/+$/, "") || "/";
+    ui.login = p === "/login" || location.hash === "#login";
+    if (p === "/fun") ui.page = "fun";
+    else if (p === "/notes") ui.page = "notes";
+    else if (p === "/about") ui.page = "about";
+    else if (p.indexOf("/work/") === 0) { ui.page = "case"; ui.slug = decodeURIComponent(p.slice(6)); }
+    else ui.page = "work";
   }
-  function media(o, cls = "", style = "", inner = "", mp = "") {
-    o = typeof o === "string" ? { title: o } : (o || {});
-    const real = o.image || o.video;
-    const st = `--h:${o.hue ?? (Math.abs([...String(o.title || "x")].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % 360)};${style}`;
-    let el = "", extra = "";
-    const v = o.video && vlink(o.video);
-    const poster = o.poster || (v && v.thumb) || "";
-    if (v) {
-      const src = embedSrc(v, o);
-      el = (poster ? `<img class="poster" src="${esc(poster)}" alt="" loading="lazy">` : "") +
-        (o.vHover ? "" : `<iframe src="${esc(src)}" title="${esc(o.title || "Video")}" allow="autoplay; fullscreen; picture-in-picture" loading="lazy" ${o.vSound ? "" : 'tabindex="-1"'}></iframe>`);
-      extra = ` has-if${o.vSound ? " live" : ""}" data-embed="${esc(src)}`;
-    } else if (o.video) {
-      const auto = o.vAuto !== false && !o.vHover;
-      el = `<video src="${esc(o.video)}"${poster ? ` poster="${esc(poster)}"` : ""}${auto ? " autoplay" : ""}${o.vSound ? " controls" : " muted"}${o.vLoop !== false ? " loop" : ""} playsinline preload="metadata"${o.vHover ? " data-hover" : ""}></video>`;
-    } else if (o.image) el = `<img src="${esc(o.image)}" alt="${esc(o.title || "")}" loading="lazy" decoding="async">`;
-    return `<div class="media ${real ? "" : "ph loaded"} ${o.gray ? "gray" : ""} ${cls}${extra}" style="${st}"${mp ? ` data-m="${mp}"` : ""}>${real ? '<div class="shimmer"></div>' : ""}${el}${inner}</div>`;
+  function go(path, keepScroll) {
+    if (location.pathname !== path) history.pushState({}, "", path);
+    parse(); ui.sel = null; ui.addAt = null; ui.composing = false; hideAsk();
+    render();
+    if (!keepScroll) window.scrollTo(0, 0);
   }
-  function wireMedia(root) {
-    $$(".media > img, .media > video, .media > iframe", root).forEach(m => {
-      const box = m.parentNode;
-      const done = () => box.classList.add("loaded");
-      if (m.tagName === "IFRAME") { m.addEventListener("load", () => { m.classList.add("on"); done(); }, { once: true }); if (box.querySelector(".poster")) return; setTimeout(done, 2500); return; }
-      if (m.tagName === "IMG" ? m.complete && m.naturalWidth : m.readyState >= 1) done();
-      else { m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", done, { once: true }); m.addEventListener("error", done, { once: true }); }
-    });
-    // play-on-hover videos
-    $$(".media", root).forEach(box => {
-      const vid = box.querySelector("video[data-hover]"), emb = box.classList.contains("has-if") && !box.querySelector("iframe") && box.dataset.embed;
-      if (!vid && !emb) return;
-      const zone = box.closest(".card, .l-card, .art-btn, .photo, .also") || box;
-      if (vid) { zone.addEventListener("mouseenter", () => { vid.play().catch(() => {}); }); zone.addEventListener("mouseleave", () => { vid.pause(); }); }
-      else {
-        zone.addEventListener("mouseenter", () => { if (box.querySelector("iframe")) return; box.insertAdjacentHTML("beforeend", `<iframe src="${box.dataset.embed}" allow="autoplay; fullscreen" tabindex="-1"></iframe>`); const f = box.querySelector("iframe"); f.addEventListener("load", () => f.classList.add("on"), { once: true }); });
-        zone.addEventListener("mouseleave", () => { const f = box.querySelector("iframe"); if (f) f.remove(); });
+  window.addEventListener("popstate", function () { parse(); render(); });
+
+  /* ---------- small helpers for markup ---------- */
+  function T(path, opts) {
+    opts = opts || {};
+    var v = getP(site, path); v = v == null ? "" : v;
+    var attrs = ' data-path="' + path + '" data-ph="' + esc(opts.ph || "Type here") + '"' + (ui.editing ? ' contenteditable="plaintext-only" spellcheck="true"' : "");
+    var tag = opts.tag || "span";
+    var inner = ui.editing ? esc(v) : (opts.md ? md(v) : esc(v));
+    return "<" + tag + attrs + (opts.cls ? ' class="' + opts.cls + '"' : "") + (opts.style ? ' style="' + opts.style + '"' : "") + ">" + inner + "</" + tag + ">";
+  }
+  function isVideo(u) { return /\.(mp4|webm|mov)(\?|$)/i.test(u || "") || /^data:video/.test(u || ""); }
+  function mediaEl(u, alt, crop) {
+    if (!u) return "";
+    if (crop && crop.c) {
+      var c = crop.c, w = c[2] - c[0], h = c[3] - c[1];
+      var st = "width:" + (crop.iw / w * 100) + "%;height:" + (crop.ih / h * 100) + "%;left:" + (-c[0] / w * 100) + "%;top:" + (-c[1] / h * 100) + "%";
+      return '<img class="crop" src="' + esc(u) + '" alt="' + esc(alt) + '" loading="lazy" style="' + st + '">';
+    }
+    if (isVideo(u)) return '<video class="fill" src="' + esc(u) + '" autoplay muted loop playsinline></video>';
+    return '<img class="fill" src="' + esc(u) + '" alt="' + esc(alt) + '" loading="lazy">';
+  }
+  function toolbar(btns) {
+    return '<div class="etb" data-stop="1">' + btns.map(function (b) { return b === "|" ? '<span class="sp"></span>' : b; }).join("") + "</div>";
+  }
+  function B(act, label, extra) { return '<button data-act="' + act + '"' + (extra || "") + ">" + label + "</button>"; }
+  var spark = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M8 1.5v3.5M8 11v3.5M1.5 8H5M11 8h3.5M3.4 3.4l2.1 2.1M10.5 10.5l2.1 2.1M12.6 3.4l-2.1 2.1M5.5 10.5l-2.1 2.1"/></svg>';
+  var xIcon = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg>';
+
+  /* ---------- pages ---------- */
+  function projIndex(slug) { for (var i = 0; i < site.projects.length; i++) if (site.projects[i].slug === slug) return i; return -1; }
+  var LABEL = { "case": "View project", link: "View website", soon: "Coming soon" };
+
+  function workPage() {
+    var vis = [];
+    site.projects.forEach(function (p, i) { if (ui.editing || !p.hide) vis.push(i); });
+    var cols = [[], []];
+    vis.forEach(function (i, k) { cols[k % 2].push(i); });
+    var addCol = vis.length % 2;
+    var col = function (list, ci) {
+      return '<div class="wcol">' + list.map(function (i) {
+        var p = site.projects[i], key = "card:" + i, sel = ui.editing && ui.sel === key;
+        var cls = "card" + (sel ? " selected" : "") + (ui.drag === i ? " dragging" : "") + (ui.drop === i && ui.drag !== i ? " dropT" : "");
+        return '<div class="' + cls + '" data-sel="' + key + '" data-card="' + i + '"' + (ui.editing ? ' draggable="true"' : "") + ' data-cursor="' + (ui.editing ? "" : LABEL[p.opens] || "View project") + '" style="' + (p.hide ? "opacity:.45" : "") + '">' +
+          '<div class="tile" style="aspect-ratio:' + esc(p.ratio || "463/291") + '">' +
+          (p.img ? mediaEl(p.img, p.title + " thumbnail") : '<span class="nm">' + esc(p.title) + "</span>") +
+          '<div class="ov"></div>' + (p.hide && ui.editing ? '<span class="hidden-tag">Hidden</span>' : "") +
+          (sel ? toolbar([B("replace", "Replace", ' data-path="projects.' + i + '.img"'), "|", B("settings", "Settings", ' data-i="' + i + '"')]) : "") +
+          "</div>" +
+          '<div class="cap">' + T("projects." + i + ".title", { cls: "ink80", ph: "Title" }) + '<span class="ink25">/</span>' + T("projects." + i + ".meta", { cls: "ink55", ph: "Shipped 2026" }) + "</div></div>";
+      }).join("") + (ui.editing && ci === addCol ? '<button class="ghost" data-act="add-project" style="aspect-ratio:463/291">+ New project</button>' : "") + "</div>";
+    };
+    return '<div class="' + pgc() + '">' +
+      T("hero", { tag: "h1", cls: "hero-h serif", ph: "Your headline" }) +
+      '<div class="now"><div style="min-width:184px"><p class="ink55">Currently</p>' + T("cur", { tag: "p", cls: "ink80 pre", style: "margin-top:4px" }) + "</div>" +
+      '<div><p class="ink55">Previously</p>' + T("prev", { tag: "p", cls: "ink80 pre", style: "margin-top:4px" }) + "</div></div>" +
+      '<div class="wcols">' + col(cols[0], 0) + col(cols[1], 1) + "</div></div>";
+  }
+
+  function funPage() {
+    var tags = ["All"].concat(site.funTags || []);
+    var items = [];
+    site.fun.forEach(function (f, i) { if (ui.filter === "All" || f.tag === ui.filter) items.push(i); });
+    var cols = [[], [], [], []];
+    items.forEach(function (i, k) { cols[k % 4].push(i); });
+    return '<div class="' + pgc() + '" style="display:flex;flex-direction:column;gap:20px"><div class="chips">' +
+      tags.map(function (t) { return '<button class="chip' + (ui.filter === t ? " on" : "") + '" data-act="filter" data-v="' + esc(t) + '">' + esc(t) + "</button>"; }).join("") +
+      '</div><div class="g4">' + cols.map(function (list, ci) {
+        return '<div class="gcol">' + list.map(function (i) {
+          var f = site.fun[i], key = "fun:" + i, sel = ui.editing && ui.sel === key;
+          var inner = '<div class="ph' + (sel ? " selected" : "") + '" data-sel="' + key + '" style="height:' + (f.h || 240) + 'px">' + (f.img ? mediaEl(f.img, f.title) : "[Your image]") +
+            (sel ? toolbar([B("replace", "Replace", ' data-path="fun.' + i + '.img"'), "|", '<input data-field="fun.' + i + '.link" placeholder="Link (optional)" value="' + esc(f.link || "") + '">', "|", B("del-fun", "Remove", ' data-i="' + i + '"')]) : "") + "</div>" +
+            T("fun." + i + ".title", { tag: "p", cls: "ink80", style: "margin-top:10px;font-size:14px;line-height:20px", ph: "Title" }) +
+            T("fun." + i + ".tag", { tag: "p", cls: "ink55", style: "font-size:14px;line-height:20px", ph: "Tag" });
+          return (f.link && !ui.editing ? '<a class="card" href="' + esc(f.link) + '" target="_blank" rel="noopener" data-cursor="View">' : '<div class="card" data-cursor="' + (ui.editing ? "" : "View") + '">') + inner + (f.link && !ui.editing ? "</a>" : "</div>");
+        }).join("") + (ui.editing && ci === items.length % 4 ? '<button class="ghost" data-act="add-fun" style="height:200px">+ Add work</button>' : "") + "</div>";
+      }).join("") + "</div></div>";
+  }
+
+  function notesPage() {
+    var notes = ui.notes || [];
+    var cols = [[], [], [], []];
+    notes.forEach(function (n, k) { cols[(k + 1) % 4].push(k); });
+    var first = '<div class="gb">' + (ui.composing ?
+      '<div class="composer"><label class="sr" for="nt">Your note</label><textarea id="nt" rows="3" placeholder="Say something…" maxlength="280"></textarea>' +
+      '<div style="display:flex;gap:8px;align-items:center"><label class="sr" for="nn">Your name</label><input id="nn" placeholder="Your name" maxlength="40" style="flex:1;min-width:0;font-size:13px">' +
+      '<button class="tinyb" data-act="note-cancel" style="padding:4px 6px">Cancel</button><button class="btn-or" data-act="note-post">Post</button></div>' +
+      (ui.noteErr ? '<div style="color:#b3361a;font-size:13px">' + esc(ui.noteErr) + "</div>" : "") + "</div>" :
+      '<button class="newnote" data-act="note-new"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M6 1v10M1 6h10"/></svg>New note</button>') + "</div>";
+    var cell = function (k) {
+      var n = notes[k];
+      return '<div class="notecell"><div class="note' + (ui.notesFresh ? " gb" : "") + '" style="animation-delay:' + (k * 0.04).toFixed(2) + 's;' + (n.hidden ? "opacity:.45" : "") + '">' +
+        '<p class="ink55 pre" style="flex:1;word-break:break-word">' + esc(n.text) + "</p>" +
+        '<p class="ink40" style="padding-top:12px;font-size:13px;line-height:18px">' + esc(n.name || "anonymous") + "</p>" +
+        '<span class="date ink40">' + esc(fmtDate(n.created_at)) + "</span>" +
+        (ui.editing && n.id ? '<div style="position:absolute;right:12px;top:10px;display:flex;gap:10px">' + B("note-hide", n.hidden ? "Show" : "Hide", ' class="tinyb" data-id="' + esc(n.id) + '"') + B("note-del", "Delete", ' class="tinyb" data-id="' + esc(n.id) + '" style="color:#b3361a"') + "</div>" : "") +
+        "</div></div>";
+    };
+    var body = ui.notes === null ? '<p class="ink40">Loading notes…</p>' :
+      '<div class="g4' + (ui.composing ? " dimmed" : "") + '">' + cols.map(function (list, ci) {
+        return '<div class="gcol" style="gap:16px">' + (ci === 0 ? first : "") + list.map(cell).join("") + "</div>";
+      }).join("") + "</div>" + (ui.notesErr ? '<p class="ink40" style="margin-top:24px;font-size:13px">Notes are in preview mode until the notes table is set up.</p>' : "");
+    ui.notesFresh = false;
+    return '<div class="' + pgc() + '">' + body + "</div>";
+  }
+  function fmtDate(d) { try { return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); } catch (e) { return ""; } }
+
+  function aboutPage() {
+    var g = site.gallery, n = 0;
+    return '<div class="' + pgc() + '"><div class="bio ink55">' + site.bio.map(function (_, i) { return T("bio." + i, { tag: "p", md: true }); }).join("") +
+      (ui.editing ? '<div class="hints" style="margin-top:0"><button data-act="add-bio">+ Paragraph</button>' + (site.bio.length > 1 ? '<button data-act="del-bio">Remove last paragraph</button>' : "") + "</div>" : "") + "</div>" +
+      '<div class="jobs">' + site.jobs.map(function (j, i) {
+        return '<div class="job blk">' + T("jobs." + i + ".y", { tag: "p", style: "color:" + (i === 0 ? "#e65f2e" : "rgba(50,64,79,.55)") }) +
+          "<div>" + T("jobs." + i + ".org", { tag: "p", cls: "ink80" }) + T("jobs." + i + ".role", { tag: "p", cls: "ink55" }) + "</div>" +
+          (ui.editing ? '<button class="tinyb bx" data-act="del-job" data-i="' + i + '">Remove</button>' : "") + "</div>";
+      }).join("") + (ui.editing ? '<div class="hints" style="margin-top:4px"><button data-act="add-job">+ Role</button></div>' : "") + "</div>" +
+      '<div class="g4 gal">' + g.map(function (t, i) {
+        var key = "gal:" + i, sel = ui.editing && ui.sel === key;
+        if (t.group) n++;
+        var num = t.group ? String(n).padStart(2, "0") : "";
+        return "<div>" + (ui.editing ? '<p class="ink55 gh">' + (num ? num + ' <span class="ink25">/</span> ' : "") + T("gallery." + i + ".group", { ph: "Group name" }) + "</p>" :
+          '<p class="ink55 gh">' + (num ? num + ' <span class="ink25">/</span> ' + esc(t.group) : "") + "</p>") +
+          '<div class="ph' + (sel ? " selected" : "") + '" data-sel="' + key + '" data-cursor="' + (ui.editing ? "" : esc(t.label || "")) + '" data-pill="1" style="height:' + (t.h || 200) + 'px">' + (t.img ? mediaEl(t.img, t.label || "Photo") : "[Your photo]") +
+          (sel ? toolbar([B("replace", "Replace", ' data-path="gallery.' + i + '.img"'), "|", '<input data-field="gallery.' + i + '.label" placeholder="Hover label" value="' + esc(t.label || "") + '">', "|", B("del-gal", "Remove", ' data-i="' + i + '"')]) : "") + "</div></div>";
+      }).join("") + (ui.editing ? '<div><p class="gh"></p><button class="ghost" data-act="add-gal" style="height:150px">+ Photo</button></div>' : "") + "</div></div>";
+  }
+
+  function casePage() {
+    var pi = projIndex(ui.slug);
+    if (pi < 0 || !site.projects[pi].case) return '<div class="' + pgc() + '"><h1 class="case-h1 serif">This project isn\'t here.</h1><p class="ink55" style="margin-top:16px"><a href="/" data-nav="/" class="ul">Back to work</a></p></div>';
+    var p = site.projects[pi], C = p.case, cP = "projects." + pi + ".case";
+    var heroSel = ui.editing && ui.sel === "hero";
+    var h = '<div id="case-hero" data-sel="hero" class="' + (heroSel ? "selected" : "") + '">' + (p.img ? mediaEl(p.img, p.title) : '<span class="nm">' + esc(p.title) + "</span>") +
+      (heroSel ? toolbar([B("replace", "Replace", ' data-path="projects.' + pi + '.img"')]) : "") + "</div>";
+    h += '<div class="casein ' + pgc() + '" style="animation-delay:.15s">' + T(cP + ".h1", { tag: "h1", cls: "case-h1 serif", ph: "Project title" }) +
+      '<div class="g3" style="margin-top:32px">' + C.meta.map(function (m, i) { return "<div>" + T(cP + ".meta." + i + ".0", { tag: "p", cls: "ink55" }) + T(cP + ".meta." + i + ".1", { tag: "p", cls: "pre", style: "margin-top:3px" }) + "</div>"; }).join("") + "</div>";
+    C.sections.forEach(function (sec, si) {
+      var sp = cP + ".sections." + si;
+      h += '<section class="sec" id="sec-' + si + '" data-sec="' + si + '"><div class="rule"></div>' + T(sp + ".label", { tag: "p", cls: "ink55 sec-l", ph: "Section label" });
+      if (sec.h2) h += T(sp + ".h2", { tag: "h2", cls: "h2 serif", ph: "Heading" });
+      if (sec.lede) h += T(sp + ".lede", { tag: "p", cls: "ink55 lede pre", md: true, ph: "Intro" });
+      if (ui.editing && (!sec.h2 || !sec.lede)) h += '<div class="hints">' + (!sec.h2 ? B("sec-h2", "+ Heading", ' data-p="' + sp + '"') : "") + (!sec.lede ? B("sec-lede", "+ Intro", ' data-p="' + sp + '"') : "") + "</div>";
+      sec.blocks.forEach(function (b, bi) {
+        var bp = sp + ".blocks." + bi, prev = sec.blocks[bi - 1];
+        var mt = bi === 0 ? (b.t === "split" ? 36 : 24) : (b.t === "sub" ? 32 : (b.t === "media" && prev && (prev.t === "sub" || prev.t === "p") ? 16 : 24));
+        h += '<div class="blk" style="margin-top:' + mt + 'px">' + block(b, bp) + (ui.editing && b.t !== "media" ? '<button class="tinyb bx" data-act="del-block" data-p="' + bp + '" title="Remove block">' + xIcon + "</button>" : "") + "</div>";
+      });
+      if (ui.editing) {
+        var open = ui.addAt === si;
+        h += '<div class="addline' + (open ? " open" : "") + '" data-stop="1"><button class="addchip" data-act="add-open" data-i="' + si + '">+ Add</button>' + (open ? '<div class="addmenu">' +
+          [["sub", "Text", "Heading + paragraph"], ["p", "Paragraph", "Body text"], ["feat", "Three columns", "Short points"], ["media", "Image", "Full width"], ["split", "Image rows", "Image + text"], ["quote", "Quote", "Large statement"], ["section", "New section", "Below this one"]].map(function (o) {
+            return '<button data-act="add-block" data-k="' + o[0] + '" data-p="' + sp + '" data-i="' + si + '"><span>' + o[1] + '</span><span class="ink40">' + o[2] + "</span></button>";
+          }).join("") + '<button class="dz" data-act="del-section" data-i="' + si + '">Delete section</button></div>' : "") + "</div>";
       }
+      h += "</section>";
     });
+    return h + "</div>";
+  }
+  function block(b, bp) {
+    var key = "m:" + bp, sel = ui.editing && ui.sel === key;
+    switch (b.t) {
+      case "p": return T(bp + ".text", { tag: "p", cls: "ink55 pre", md: true, ph: "Paragraph" });
+      case "sub": return (b.h || ui.editing ? T(bp + ".h", { tag: "h3", cls: "h3 serif", ph: "Heading" }) : "") + (b.text || ui.editing ? T(bp + ".text", { tag: "p", cls: "ink55 pre", md: true, style: "margin-top:4px", ph: "Paragraph" }) : "");
+      case "quote": return T(bp + ".text", { tag: "p", cls: "quote", ph: "A statement" });
+      case "feat":
+        return '<div class="g3 feat">' + b.items.map(function (it, ii) {
+          return "<div>" + (it[0] || ui.editing ? T(bp + ".items." + ii + ".0", { tag: "p", ph: "Title" }) : "") + (it[1] || ui.editing ? T(bp + ".items." + ii + ".1", { tag: "p", cls: "ink55", md: true, style: it[0] || ui.editing ? "margin-top:4px" : "", ph: "Short line" }) : "") + "</div>";
+        }).join("") + "</div>";
+      case "list":
+        return '<div class="list">' + b.items.map(function (it, ii) { return "<div>" + T(bp + ".items." + ii + ".0", { cls: "ink55" }) + T(bp + ".items." + ii + ".1", { cls: "ink80" }) + "</div>"; }).join("") + "</div>";
+      case "table":
+        return '<div class="tblw"><table class="tbl"><thead><tr>' + b.head.map(function (x, i) { return "<th>" + T(bp + ".head." + i) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+          b.rows.map(function (r, ri) { return "<tr>" + r.map(function (x, ci) { return "<td>" + T(bp + ".rows." + ri + "." + ci) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
+      case "media":
+        return '<div class="media' + (sel ? " selected" : "") + '" data-sel="' + key + '" style="aspect-ratio:' + esc(b.ratio || "16/9") + '">' + mediaEl(b.img, b.cap || "Image", b.crop ? { c: b.crop, iw: b.iw, ih: b.ih } : null) +
+          (b.cap || ui.editing ? '<span class="mono">' + (ui.editing ? T(bp + ".cap", { ph: "Label" }) : esc(b.cap)) + "</span>" : "") +
+          (sel ? toolbar([B("replace", "Replace", ' data-path="' + bp + '.img"'), "|", B("fit", "Fit", ' data-p="' + bp + '"'), "|", B("del-block", "Remove", ' data-p="' + bp + '"')]) : "") + "</div>";
+      case "split":
+        return '<div style="display:flex;flex-direction:column;gap:48px">' + b.rows.map(function (r, ri) {
+          var rp = bp + ".rows." + ri, rk = "m:" + rp, rs = ui.editing && ui.sel === rk;
+          return '<div class="splitrow"><div class="media' + (rs ? " selected" : "") + '" data-sel="' + rk + '" style="aspect-ratio:' + esc(r.ratio || "422/236") + '">' + mediaEl(r.img, r.h) +
+            (rs ? toolbar([B("replace", "Replace", ' data-path="' + rp + '.img"'), "|", B("fit", "Fit", ' data-p="' + rp + '"')]) : "") + "</div>" +
+            "<div>" + T(rp + ".h", { tag: "p", ph: "Title" }) + T(rp + ".d", { tag: "p", cls: "ink55 pre", md: true, style: "margin-top:4px", ph: "Short line" }) + "</div></div>";
+        }).join("") + (ui.editing ? '<div class="hints" style="margin-top:-32px"><button data-act="add-row" data-p="' + bp + '">+ Row</button></div>' : "") + "</div>";
+    }
+    return "";
   }
 
-  /* ---------- scroll reveal ---------- */
-  const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-  }), { rootMargin: "0px 0px -40px 0px", threshold: 0.05 }) : null;
-  function wireReveal(root) {
-    $$(".reveal, .reveal-fade", root).forEach(el => io ? io.observe(el) : el.classList.add("in"));
-  }
-  const d = (i, step = 0.08, max = 0.8) => `transition-delay:${Math.min(i * step, max).toFixed(2)}s`;
-
-  /* ---------- shell: header + footer ---------- */
-  function logoHTML() {
-    if (S.logo) return `<img src="${esc(S.logo)}" alt="">`;
-    const c = S.logoColor || "", sh = S.logoShape || "stamp";
-    return `<div class="stamp round ${sh === "stamp" ? "" : "sh-" + sh}"${c ? ` style="color:${esc(c)};border-color:${esc(c)}"` : ""}>${esc(S.initials)}</div>`;
-  }
-  function renderShell() {
-  const logo = logoHTML();
-  $("#header").innerHTML = `
-    <div class="hero">
-      <div class="topbar"><a class="logo" href="#design-system" data-route="design-system" data-logo aria-label="Open the design system">${logo}</a></div>
-      <div class="intro">
-        <p class="name"><span id="nm"${E("name", "Your name")}>${esc(S.name)}</span><small id="born" hidden>${esc(S.bornYear)}</small></p>
-        <div class="tagline" id="tag"></div>
-      </div>
-    </div>
-    <div class="tabs-wrap">
-      <nav class="tabs" id="tabs">
-        <div class="tab-ind" id="ind"></div>
-        <a class="tab" href="#work" data-route="work"><span>Work</span></a>
-        <a class="tab" href="#art" data-route="art"><span>Art</span></a>
-        <a class="tab" href="#about" data-route="about"><span>About</span></a>
-      </nav>
-      <div class="rule"></div>
-    </div>`;
-
-  const sm = `<div class="foot-bottom reveal-fade" style="transition-delay:.2s">
-      <p${E("credit", "Footer note")}>${md(S.credit)}</p>
-      <a class="cl" href="${esc(S.changelog.href)}"${ext(S.changelog.href)}${E("changelog.label", "Changelog")}>${esc(S.changelog.label)}</a></div>`;
-  $("#footer").innerHTML = `
-    <div class="foot">
-      <div class="foot-top reveal">
-        <div class="rule"></div>
-        <div class="foot-grid">
-          <div><a class="f-brand" href="#work" data-route="work">${logoHTML()}<b${E("name")}>${esc(S.name)}</b></a>
-            <p class="f-clock" data-g="clock">${I.sun}<span id="clk"></span><span class="city"${E("city", "City")}>${esc(S.city)}</span></p></div>
-          <div class="f-links"><a href="#work" data-route="work">Work</a><a href="#art" data-route="art">Art</a><a href="#about" data-route="about">About</a></div>
-          <div class="f-contact">
-            <div><p class="chat"${E("chat", "Let's chat!")}>${esc(S.chat ?? "Let's chat!")}</p><a class="f-mail" href="mailto:${esc(S.email)}"><span${E("email", "you@email.com")}>${esc(S.email)}</span>${I.arrow}</a></div>
-            <div class="socials"${LC("socials")}>${vis(S.socials).map(s => `<a href="${esc(s.href)}" target="_blank" rel="noopener" aria-label="${esc(s.label || NAMES[s.icon] || s.icon)}" data-tip="${esc(s.label || NAMES[s.icon] || s.icon)}"${LI("socials", ix(S.socials, s), "social")}>${I[s.icon] || I.arrow}</a>`).join("")}</div>
-          </div>
-        </div>
-      </div>
-      ${sm}
-    </div>`;
-  tick();
-  wireReveal($("#footer"));
-  }
-  function tick() {
-    let t;
-    try { t = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: S.timezone }); }
-    catch { t = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); }
-    const [hm, ap] = t.split(" "), [h, m] = hm.split(":");
-    $("#clk").innerHTML = `${h}<span class="colon">:</span>${m} ${ap}`;
-  }
-  renderShell(); setInterval(tick, 10000);
-
-  /* ---------- tab indicator ---------- */
-  function moveInd(route, instant) {
-    const ind = $("#ind");
-    const t = $(`.tab[data-route="${route}"]`);
-    if (!t) return;
-    if (instant) ind.style.transition = "none";
-    ind.style.transform = `translate3d(${t.offsetLeft}px,0,0)`;
-    ind.style.width = t.offsetWidth + "px";
-    ind.style.height = t.offsetHeight + "px";
-    if (instant) { ind.offsetWidth; ind.style.transition = ""; }
-    $$(".tab").forEach(x => x.classList.toggle("active", x === t));
+  /* ---------- chrome ---------- */
+  function pgc() { return lastPage === ui.page + (ui.slug || "") ? "" : "pg"; }
+  function render() {
+    var app = $("#app");
+    var side = ui.chat || ui.sheet != null;
+    var isCase = ui.page === "case", pi = isCase ? projIndex(ui.slug) : -1;
+    var nav = [["Work", "/", "work"], ["Fun", "/fun", "fun"], ["Notes", "/notes", "notes"], ["About", "/about", "about"]];
+    var C = pi >= 0 && site.projects[pi].case;
+    var top = '<header class="top" style="right:' + (side ? "384px" : "0") + '">' +
+      (isCase ? '<div class="crumb"><a href="/" data-nav="/" class="ink40">← Work</a><span class="ink25">/</span><span class="ink80">' + esc(pi >= 0 ? site.projects[pi].title : "") + "</span></div>" :
+        '<a href="/" data-nav="/" class="ink55">' + esc(site.name) + "</a>") +
+      '<button class="spark' + (ui.chat ? " on" : "") + '" data-act="chat" aria-label="' + (ui.chat ? "Close AI chat" : "Open AI chat") + '" aria-expanded="' + ui.chat + '"><span class="ic">' + spark + '</span><span class="lbl">SahiLLM</span></button></header>';
+    var sideNav = '<nav class="side ' + (isCase ? "toc" : "navl") + '" aria-label="' + (isCase ? "Sections" : "Main") + '">' + (isCase && C ?
+      C.sections.map(function (s, i) { return '<a href="#sec-' + i + '" data-sec-link="' + i + '" style="color:' + (ui.sec === i ? "#e65f2e" : "rgba(50,64,79,.4)") + '">' + (ui.sec === i ? '<span class="mk"></span>' : "") + esc(s.label) + "</a>"; }).join("") :
+      nav.map(function (n) { var on = ui.page === n[2]; return '<a href="' + n[1] + '" data-nav="' + n[1] + '" style="color:' + (on ? "#e65f2e" : "rgba(50,64,79,.4)") + '"' + (on ? ' aria-current="page"' : "") + ">" + (on ? '<span class="mk"></span>' : "") + n[0] + "</a>"; }).join("")) + "</nav>";
+    var view = ui.page === "fun" ? funPage() : ui.page === "notes" ? notesPage() : ui.page === "about" ? aboutPage() : isCase ? casePage() : workPage();
+    var foot = '<footer class="foot"><div class="online ink40"><i></i>' + ui.online + " online</div><nav>" + site.links.map(function (l, i) {
+      var key = "link:" + i, sel = ui.editing && ui.sel === key;
+      return '<span style="position:relative" data-sel="' + key + '" class="' + (sel ? "selected" : "") + '">' + (ui.editing ? T("links." + i + ".0", { cls: "ink40" }) : '<a class="ink40" href="' + esc(l[1]) + '"' + (/^https?:/.test(l[1]) ? ' target="_blank" rel="noopener"' : "") + ">" + esc(l[0]) + "</a>") +
+        (sel ? '<div class="etb" data-stop="1" style="top:auto;bottom:30px;right:0"><input data-field="links.' + i + '.1" placeholder="https://" value="' + esc(l[1]) + '" style="border-left:0;width:240px"></div>' : "") + "</span>";
+    }).join("") + "</nav></footer>";
+    var chat = chatPanel();
+    var sheet = sheetPanel();
+    var ebar = ui.canEdit ? (ui.editing ?
+      '<div class="ebar">' + B("undo", "Undo", ' style="opacity:' + (hist.length ? 1 : 0.35) + '"') + '<span class="st ' + (ui.status === "busy" ? "busy" : ui.status === "err" ? "err" : "") + '"><i></i>' + (ui.status === "busy" ? "Saving…" : ui.status === "err" ? "Not saved" : "Saved") + "</span>" + B("edit-off", "Done", ' class="done"') + "</div>" :
+      '<div class="ebar">' + B("edit-on", "Edit page") + '<span class="sp" style="width:1px;height:16px;background:rgba(50,64,79,.12)"></span>' + B("sign-out", "Sign out") + "</div>") : "";
+    var login = ui.login && !ui.canEdit ? '<div class="login" data-act="login-close"><div data-stop="1"><h1 class="serif">Editor sign-in</h1><p class="ink55">Only Sahil can edit this site.</p><button class="go" data-act="login-go"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button><p id="login-err" class="ink55" style="font-size:13px;margin-top:12px;min-height:18px"></p></div></div>' : "";
+    var y = window.scrollY;
+    app.className = (ui.editing ? "editing " : "") + (side ? "side-open" : "");
+    app.style.paddingRight = side && window.innerWidth > 900 ? "384px" : "0";
+    app.innerHTML = top + sideNav + '<main class="main" id="main">' + view + "</main>" + foot + chat + sheet + ebar + login + '<div id="askpop"><button data-act="ask-go">' + spark.replace('width="18" height="18"', 'width="15" height="15"') + "Ask SahiLLM</button></div>";
+    if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
+    lastPage = ui.page + (ui.slug || "");
+    document.title = isCase && pi >= 0 ? site.projects[pi].title + " | Mohammad Sahil" : ui.page === "work" ? "Mohammad Sahil | Product Designer" : ui.page.charAt(0).toUpperCase() + ui.page.slice(1) + " | Mohammad Sahil";
+    var cb = $(".chat-body"); if (cb) cb.scrollTop = cb.scrollHeight;
   }
 
-  /* ---------- views ---------- */
-  const view = $("#view");
-  let cleanup = [];
-  const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); cleanup.push(() => el.removeEventListener(ev, fn, o)); };
-
-  function renderWork() {
-    view.innerHTML = `<div class="grid"${LC("projects")}>${vis(S.projects).map((p, i) => { const k = ix(S.projects, p), P = "projects." + k; return `
-      <${p.type === "link" ? `a href="${esc(p.href || "#")}"${ext(p.href)}` : `a href="#p-${esc(p.slug)}" data-proj="${esc(p.slug)}"`} class="card" data-slug="${esc(p.slug || "")}" style="animation-delay:${(Math.floor(i / 2) * 0.06).toFixed(2)}s"${LI("projects", k, "project")}>
-        <div class="frame">
-          ${media(p, "", "", !p.image && !p.video ? `<div class="ph-mark">${esc(p.title)}</div>` : "", P)}
-          <div class="edge"></div>
-          <div class="pillwrap"><div class="pill"><span${E(P + ".title", "Title")}>${esc(p.title)}</span><i>&nbsp;• <span${E(P + ".year", "Year")}>${esc(p.year)}</span></i></div></div>
-        </div>
-        <div class="below"><p class="hover-text"${E(P + ".description", "A one-line description")}>${esc(p.description || "")}</p>${p.type !== "case" ? `<span class="ext hover-text">${I.chain}</span>` : ""}</div>
-        <div class="mob"><div class="l"><span>${esc(p.title)} <i>• ${esc(p.year)}</i></span>${p.type !== "case" ? `<span class="ext">${I.chain}</span>` : ""}</div>${p.description ? `<p>${esc(p.description)}</p>` : ""}</div>
-      </a>`; }).join("")}</div>`;
+  function chatPanel() {
+    var body = "";
+    if (!ui.msgs.length) {
+      body = '<div style="display:flex;flex-direction:column;gap:4px"><h3 class="serif" style="margin:0 0 8px;font-size:18px;line-height:27px">Hey, ask away.</h3>' +
+        site.chat.map(function (c, i) {
+          return ui.editing ? '<div style="padding:8px 0;border-bottom:1px solid rgba(50,64,79,.06)">' + T("chat." + i + ".q", { tag: "p", cls: "ink80", ph: "Question" }) + T("chat." + i + ".a", { tag: "p", cls: "ink55", style: "font-size:14px;margin-top:4px", ph: "Answer" }) + "</div>" :
+            '<button class="sug" data-act="ask" data-i="' + i + '" style="animation-delay:' + (0.08 * i + 0.1).toFixed(2) + 's"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" style="margin-top:4px;flex-shrink:0" aria-hidden="true"><path d="M3 2v5.5h8M8.5 5l2.5 2.5L8.5 10"/></svg>' + esc(c.q) + "</button>";
+        }).join("") + (ui.editing ? '<div class="hints"><button data-act="add-q">+ Question</button>' + (site.chat.length ? '<button data-act="del-q">Remove last</button>' : "") + "</div>" : "") + "</div>";
+    }
+    body += ui.msgs.map(function (m) { return '<div class="msg' + (m.me ? " me" : "") + '">' + m.words.map(function (w) { return '<span class="sw">' + esc(w) + " </span>"; }).join("") + "</div>"; }).join("");
+    return '<aside class="panel chatp' + (ui.chat ? " open" : "") + '" aria-label="SahiLLM chat" ' + (ui.chat ? "" : "inert") + '><div class="ph-head"><span class="ink80" style="font-weight:500">SahiLLM</span><div style="display:flex;gap:4px">' +
+      '<button class="ibtn" data-act="chat-reset" aria-label="Reset chat"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2v3h3"/></svg></button>' +
+      '<button class="ibtn" data-act="chat" aria-label="Close AI chat" style="color:#e65f2e">' + xIcon + '</button></div></div><div class="chat-body">' + body + "</div>" +
+      '<form class="chat-in" data-form="chat"><label class="sr" for="chat-q">Ask about Sahil</label><input id="chat-q" placeholder="Ask about Sahil…" autocomplete="off"><button type="submit" aria-label="Send message"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M7 12V2M3 6l4-4 4 4"/></svg></button></form></aside>';
   }
 
-  // sidebar: items = [{label, id, count?, children?:[...]}]
-  function sideHTML(items, depth = 0) {
-    return items.map(it => {
-      const pad = depth === 1 ? "sub" : depth >= 2 ? "sub2" : "";
-      const ct = it.count != null ? `<span class="ct">${it.count}</span>` : "";
-      if (!it.children) return `<button class="s-item ptr ${pad}" data-go="${it.id}"><span>${esc(it.label)}${ct}</span></button>`;
-      return `<div class="s-group" data-group="${it.id}">
-        <button class="s-item ptr ${pad}" data-go="${it.id}"><span>${esc(it.label)}${ct}</span>${it.chev ? I.chev : ""}</button>
-        <div class="collapse"><div><div>${sideHTML(it.children, depth + 1)}</div></div></div></div>`;
-    }).join("");
+  function sheetPanel() {
+    var i = ui.sheet, p = i != null ? site.projects[i] : null;
+    var inner = "";
+    if (p) {
+      var seg = function (field, opts) { return '<div class="seg">' + opts.map(function (o) { return '<button class="' + (p[field] === o[1] ? "on" : "") + '" data-act="sheet-set" data-f="' + field + '" data-v="' + o[1] + '">' + o[0] + "</button>"; }).join("") + "</div>"; };
+      inner = '<div class="sb"><div class="tile" style="aspect-ratio:463/291">' + (p.img ? mediaEl(p.img, "Thumbnail") : "") + '<button data-act="replace" data-path="projects.' + i + '.img" style="position:relative;background:#fff;border:1px solid rgba(50,64,79,.12);font-size:13px;padding:5px 10px">' + (p.img ? "Replace thumbnail" : "Upload thumbnail") + "</button></div>" +
+        '<div><label for="sp-t">Title</label><input id="sp-t" type="text" data-field="projects.' + i + '.title" value="' + esc(p.title) + '"></div>' +
+        '<div><label for="sp-m">Meta</label><input id="sp-m" type="text" data-field="projects.' + i + '.meta" value="' + esc(p.meta) + '" placeholder="Shipped 2026"></div>' +
+        "<div><label>Tile shape</label>" + seg("ratio", [["Landscape", "463/291"], ["Tall", "463/395"], ["Square", "1/1"]]) + "</div>" +
+        "<div><label>When clicked</label>" + seg("opens", [["Case study", "case"], ["Link", "link"], ["Coming soon", "soon"]]) + "</div>" +
+        (p.opens === "link" ? '<div><label for="sp-l">Link</label><input id="sp-l" type="text" data-field="projects.' + i + '.link" value="' + esc(p.link || "") + '" placeholder="https://"></div>' : "") +
+        '<div style="display:flex;justify-content:space-between;align-items:center"><span class="ink80" style="font-size:14px">Show on site</span><button class="tog' + (p.hide ? "" : " on") + '" data-act="sheet-hide" aria-label="Show on site" aria-pressed="' + !p.hide + '"><i></i></button></div></div>' +
+        '<div style="padding:16px 20px;border-top:1px solid rgba(50,64,79,.08)"><button data-act="del-project" style="border:0;background:transparent;font-size:13px;color:#b3361a;padding:0">Delete project</button></div>';
+    }
+    return '<aside class="panel sheet' + (p ? " open" : "") + '" aria-label="Project settings" ' + (p ? "" : "inert") + '><div class="ph-head" style="padding:20px 20px 8px"><span class="ink80" style="font-weight:500">Project</span><button class="ibtn" data-act="sheet-close" aria-label="Close settings">' + xIcon + "</button></div>" + inner + "</aside>";
   }
-  function wireSide(items) {
-    const flat = [];
-    const walk = (arr, parents) => arr.forEach(it => { flat.push({ id: it.id, parents }); if (it.children) walk(it.children, [...parents, it.id]); });
-    walk(items, []);
-    $$("[data-go]", view).forEach(b => on(b, "click", () => {
-      const el = document.getElementById(b.dataset.go);
-      if (!el) return;
-      // open archive if needed
-      const arch = el.closest(".archive");
-      if (arch && !arch.classList.contains("open")) arch.classList.add("open");
-      setTimeout(() => window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 32, behavior: "smooth" }), arch ? 220 : 0);
-    }));
-    const targets = flat.map(f => ({ ...f, el: document.getElementById(f.id) })).filter(f => f.el);
-    const spy = () => {
-      const line = Math.min(window.innerHeight * 0.3, 260);
-      let cur = targets[0];
-      for (const t of targets) if (t.el.offsetParent !== null && t.el.getBoundingClientRect().top - line <= 0) cur = t;
-      if (window.innerHeight + scrollY >= document.body.scrollHeight - 4) cur = targets.filter(t => t.el.offsetParent !== null && !t.parents.length).pop() || cur;
-      const openIds = new Set([...(cur ? cur.parents : []), cur && cur.id]);
-      $$(".s-item", view).forEach(b => b.classList.toggle("on", !!cur && b.dataset.go === cur.id));
-      $$(".s-group", view).forEach(g => {
-        const id = g.dataset.group;
-        g.classList.toggle("open", openIds.has(id));
-        g.classList.toggle("on", openIds.has(id) && cur.id !== id);
+
+  /* ---------- editing ---------- */
+  function snap(throttle) {
+    var now = Date.now();
+    if (throttle && now - lastSnap < 900) return;
+    lastSnap = now; hist.push(JSON.stringify(site)); if (hist.length > 60) hist.shift();
+  }
+  function change(fn, opts) {
+    opts = opts || {};
+    snap(opts.throttle); fn(site); persist();
+    if (!opts.quiet) render();
+  }
+  function persist() {
+    try { localStorage.setItem(CACHE, JSON.stringify(site)); } catch (e) {}
+    if (!store) return;
+    setStatus("busy");
+    clearTimeout(saveT);
+    saveT = setTimeout(function () {
+      store.save(site).then(function () { setStatus("ok"); }, function (e) { console.error(e); setStatus("err"); toast("Couldn't save. Check your connection and try again."); });
+    }, 700);
+  }
+  function setStatus(s) {
+    ui.status = s; var st = $(".ebar .st");
+    if (st) { st.className = "st " + (s === "busy" ? "busy" : s === "err" ? "err" : ""); st.innerHTML = "<i></i>" + (s === "busy" ? "Saving…" : s === "err" ? "Not saved" : "Saved"); }
+    var u = $('.ebar [data-act="undo"]'); if (u) u.style.opacity = hist.length ? 1 : 0.35;
+  }
+  function toast(t) { var d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3200); }
+  var TPL = {
+    sub: function () { return { t: "sub", h: "New heading", text: "Write a sentence or two here." }; },
+    p: function () { return { t: "p", text: "Write a paragraph here." }; },
+    feat: function () { return { t: "feat", items: [["Title", "A short line."], ["Title", "A short line."], ["Title", "A short line."]] }; },
+    media: function () { return { t: "media", img: "", cap: "", ratio: "703/395" }; },
+    split: function () { return { t: "split", rows: [{ img: "", ratio: "422/236", h: "Title", d: "A short line." }, { img: "", ratio: "422/236", h: "Title", d: "A short line." }] }; },
+    quote: function () { return { t: "quote", text: "A big idea in one sentence." }; }
+  };
+  var pickPath = null;
+  $("#filepick").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0], path = pickPath; e.target.value = "";
+    if (!f || !path) return;
+    if (f.size > 50 * 1024 * 1024) { toast("That file is over 50 MB. Try a smaller one."); return; }
+    setStatus("busy");
+    var done = function (url) {
+      change(function (s) {
+        setP(s, path, url);
+        var base = path.replace(/\.img$/, ""), o = getP(s, base);
+        if (o && o.crop) { delete o.crop; delete o.iw; delete o.ih; }
       });
     };
-    on(window, "scroll", spy, { passive: true });
-    on(window, "resize", spy);
-    spy();
+    if (store && store.upload) store.upload(f).then(done, function (err) { console.error(err); setStatus("err"); toast("Upload failed. Try again."); });
+    else { var r = new FileReader(); r.onload = function () { done(r.result); toast("Saved on this computer only."); }; r.readAsDataURL(f); }
+  });
+  function fitMedia(path) {
+    var el = $('[data-sel="m:' + path + '"] img, [data-sel="m:' + path + '"] video');
+    if (!el) return;
+    var w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight;
+    if (!w || !h) { toast("Add an image first."); return; }
+    change(function (s) { getP(s, path).ratio = w + "/" + h; });
   }
 
-  function renderArt() {
-    const count = k => vis(S.artworks).filter(a => a.cat === k).length;
-    const side = vis(S.artGroups).map(g => ({ id: "g-" + slug(g.label), label: g.label, children: vis(g.children).map(c => ({ id: "a-" + c.key, label: c.label, count: count(c.key) })) }));
-    const list = S.artworks.map(a => a.hidden && !ED() ? { ...a, cat: "__hidden" } : a);
-    view.innerHTML = `<div class="split">
-      <aside class="side"><nav>${sideHTML(side)}</nav></aside>
-      <div class="content"><div class="art-col">
-        ${vis(S.artGroups).map(g => { const gi = ix(S.artGroups, g); return `<div id="g-${slug(g.label)}" style="display:flex;flex-direction:column;gap:48px;scroll-margin-top:32px">${vis(g.children).map(c => { const ci = ix(g.children, c), CP = `artGroups.${gi}.children.${ci}`; return `
-          <section class="art-sec" id="a-${c.key}">
-            <div class="art-head reveal-fade" data-g="artsec:${CP}"><p${E(CP + ".label", "Section name")}>${esc(c.label)}</p>${c.link ? `<a class="reveal-fade" style="transition-delay:.4s" href="${esc(c.link.href)}"${ext(c.link.href)}><span${E(CP + ".link.label", "Link text")}>${esc(c.link.label)}</span> ${I.cube}</a>` : ""}</div>
-            <div class="art-grid"${LC("artworks")} data-cat="${esc(c.key)}">${list.map((a, i) => a.cat !== c.key ? "" : `
-              <div class="art-item reveal"${LI("artworks", i, "artwork")}><div class="art-btn ptr" role="button" tabindex="0" data-i="${i}">
-                ${media(a, "", `aspect-ratio:${a.ratio || 0.78}`, "", "artworks." + i)}
-                <p><b${E(`artworks.${i}.title`, "Title")}>${esc(a.title)}</b> <span${E(`artworks.${i}.medium`, "Medium")}>${esc(a.medium)}</span>, <span${E(`artworks.${i}.year`, "Year")}>${esc(a.year)}</span></p></div></div>`).join("")}</div>
-          </section>`; }).join("")}</div>`; }).join("")}
-      </div></div></div>`;
-    $$(".art-btn", view).forEach(b => on(b, "click", () => {
-      const cat = list[b.dataset.i].cat;
-      const set = list.map((a, i) => ({ ...a, i })).filter(a => a.cat === cat);
-      openLB(set.map(a => ({ ...a, cap: `<b>${esc(a.title)}</b> ${esc(a.medium)}, ${esc(a.year)}` })), set.findIndex(a => a.i == b.dataset.i));
-    }));
-    wireSide(side);
+  /* ---------- notes ---------- */
+  var SAMPLE = [{ id: null, text: "Leave a note for Sahil, it shows up here for every visitor.", name: "Sahil", created_at: new Date().toISOString() }];
+  function loadNotes() {
+    if (!sb) { ui.notes = SAMPLE.slice(); ui.notesErr = true; ui.notesFresh = true; if (ui.page === "notes") render(); return; }
+    var q = sb.from("notes").select("id,text,name,created_at,hidden").order("created_at", { ascending: false }).limit(200);
+    q.then(function (r) {
+      if (r.error) { console.warn(r.error); ui.notes = SAMPLE.slice(); ui.notesErr = true; }
+      else { ui.notes = r.data.filter(function (n) { return ui.canEdit || !n.hidden; }); ui.notesErr = false; }
+      ui.notesFresh = true;
+      if (ui.page === "notes") render();
+    });
+  }
+  function postNote() {
+    var t = ($("#nt") || {}).value || "", n = ($("#nn") || {}).value || "";
+    t = t.trim(); n = n.trim().slice(0, 40);
+    if (!t) { ui.noteErr = "Write something first."; render(); var x = $("#nt"); if (x) x.focus(); return; }
+    var note = { text: t.slice(0, 280), name: n || "anonymous" };
+    var add = function (row) { ui.notes = [row].concat(ui.notes || []); ui.composing = false; ui.noteErr = ""; ui.notesFresh = true; render(); };
+    if (sb && !ui.notesErr) sb.from("notes").insert(note).select().single().then(function (r) {
+      if (r.error) { ui.noteErr = "Couldn't post that. Try again."; render(); } else add(r.data);
+    });
+    else add({ id: null, text: note.text, name: note.name, created_at: new Date().toISOString() });
   }
 
-  const shelfSel = {}; let archOpen = false;
-  const OFFS = [
-    [[0, -16, -2], [-8, 48, 2], [0, 64, -1.5], [16, 16, 2.5]],
-    [[-8, 24, 1.5], [-24, 8, -2], [-8, 32, 2], [0, -16, -2.5]],
-    [[0, 0, -2], [8, 40, 1.5], [0, 0, 2], [0, 16, -1.5]],
-    [[-24, 0, 2], [-8, 48, -2], [-8, 24, 1.5], [16, -8, -2]]
-  ];
-  function commHTML(c, ci, delay, arr) {
-    const off = OFFS[ci % OFFS.length], k = ix(S[arr], c), C = `${arr}.${k}`;
-    return `<div class="comm" id="c-${slug(c.name)}"${LI(arr, k, "community")}><div class="reveal" style="${d(delay, 0.1)}"><div class="comm-in">
-      <div class="comm-head">
-        <div class="comm-name">${c.logo ? `<div class="avatar" data-m="${C}|logo" data-msmall><img src="${esc(c.logo)}" alt=""></div>` : `<div class="avatar ph round" style="--h:${ci * 70 + 20}" data-m="${C}|logo" data-msmall>${esc((c.name || "?")[0])}</div>`}
-          <h3${E(C + ".name", "Community name")}>${esc(c.name)}</h3>${c.link ? `<a href="${esc(c.link)}"${ext(c.link)} aria-label="Instagram">${I.instagram}</a>` : ""}</div>
-        <p${E(C + ".desc", "What this community is about")}>${md(c.desc)}</p>
-      </div>
-      <div class="photos"><div class="photo-band"${LC(C + ".photos")}>${vis(c.photos).map((p, i) => {
-        const [x, y, r] = off[i % 4], pk = ix(c.photos, p);
-        return `<div class="photo ${p.shape === "wide" ? "wide" : "tall"} ptr" data-c="${esc(c.name)}" data-p="${i}" style="transform:translate(${x}px,${y}px)"${LI(C + ".photos", pk, "photo")}>
-          <div class="tilt" style="transform:rotate(${r}deg)"><div class="pf">${media({ ...p, hue: p.hue ?? ci * 70 + i * 25 + 10 }, "", "", "", `${C}.photos.${pk}`)}</div><p${E(`${C}.photos.${pk}.caption`, "Caption")}>${esc(p.caption)}</p></div></div>`;
-      }).join("")}</div></div>
-    </div><div class="comm-rule"></div></div></div>`;
+  /* ---------- chat ---------- */
+  var chatTimer = null;
+  function ask(q, a) {
+    clearInterval(chatTimer);
+    var words = a.split(" ");
+    ui.msgs.push({ me: true, words: q.split(" ") }, { me: false, words: [] });
+    ui.chat = true; ui.sheet = null; render();
+    var i = 0;
+    chatTimer = setInterval(function () {
+      i++; ui.msgs[ui.msgs.length - 1].words = words.slice(0, i);
+      var last = $$(".msg").pop(); if (last) { var s = document.createElement("span"); s.className = "sw"; s.textContent = words[i - 1] + " "; last.appendChild(s); var cb = $(".chat-body"); if (cb) cb.scrollTop = cb.scrollHeight; }
+      if (i >= words.length) clearInterval(chatTimer);
+    }, 50);
+  }
+  function answerFor(q) {
+    var t = q.toLowerCase(), best = null, score = 0;
+    site.chat.forEach(function (c) {
+      var s = 0; c.q.toLowerCase().split(/\W+/).forEach(function (w) { if (w.length > 3 && t.indexOf(w) >= 0) s++; });
+      if (s > score) { score = s; best = c; }
+    });
+    return best && score > 0 ? best.a : site.chatFallback;
   }
 
-  function renderAbout() {
-    const H = S.hi;
-    const side = [
-      { id: "hi", label: "Hi!" },
-      { id: "experience", label: "Experience" },
-      { id: "community", label: "Community", children: [
-        ...vis(S.communities).map(c => ({ id: "c-" + slug(c.name), label: c.name })),
-        ...(vis(S.archive).length ? [{ id: "archive", label: "Archive", chev: true, children: vis(S.archive).map(c => ({ id: "c-" + slug(c.name), label: c.name })) }] : [])
-      ] },
-      { id: "philosophy", label: "Philosophy" },
-      { id: "shelf", label: "Shelf", children: vis(S.shelves).map(s => ({ id: "s-" + slug(s.name), label: s.name, count: s.filters.reduce((a, f) => a + f.items.length, 0) })) },
-      { id: "lore", label: "Lore" }
-    ];
-    view.innerHTML = `<div class="split">
-      <aside class="side"><nav>${sideHTML(side)}</nav></aside>
-      <div class="content"><div class="about-col">
-        <section class="sec hi" id="hi">
-          <div class="reveal"><div class="hi-left">
-            <div class="hi-photo ptr" id="hiPhoto"><div class="pol">${media({ image: H.photo, video: H.photoVideo, poster: H.photoPoster, vAuto: H.vAuto, vLoop: H.vLoop, vSound: H.vSound, vHover: H.vHover, hue: 280, title: "photo" }, "", "", "", "hi|photo")}</div></div>
-            <div class="hi-cap"${E("hi.photoCaption", "Photo caption")}>${md(H.photoCaption)}</div></div></div>
-          <div class="hi-right">
-            <div class="reveal-fade"><h2 class="h2"${E("hi.heading", "Heading")}>${esc(H.heading)}</h2></div>
-            <div class="reveal-fade"><div class="meta"${LC("hi.meta")}>${vis(H.meta).map(m => `<span${LI("hi.meta", ix(H.meta, m), "meta")}>${I[m.icon] || ""}<span${E(`hi.meta.${ix(H.meta, m)}.text`, "Detail")}>${esc(m.text)}</span></span>`).join("")}</div></div>
-            <div class="reveal-fade"><div class="prose">${(H.paragraphs || []).map((p, i) => `<p${E("hi.paragraphs." + i, "Write something…")} data-para="hi.paragraphs">${md(p)}</p>`).join("")}</div></div>
-          </div>
-        </section>
+  /* ---------- events ---------- */
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    var nav = t.closest("[data-nav]");
+    if (nav && !ui.editing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(nav.getAttribute("data-nav")); return; }
+    if (nav && ui.editing && !t.closest("[contenteditable]")) { e.preventDefault(); go(nav.getAttribute("data-nav")); return; }
+    var secLink = t.closest("[data-sec-link]");
+    if (secLink) { e.preventDefault(); var el = document.getElementById("sec-" + secLink.getAttribute("data-sec-link")); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 120, behavior: "smooth" }); return; }
+    if (ui.editing && t.closest("a") && !t.closest("[data-act]")) e.preventDefault();
+    var a = t.closest("[data-act]");
+    if (a) { act(a.getAttribute("data-act"), a, e); return; }
+    var card = t.closest("[data-card]");
+    if (card && !ui.editing) {
+      var p = site.projects[+card.getAttribute("data-card")];
+      if (p.opens === "case" && p.case) openCase(p.slug, card);
+      else if (p.opens === "link" && p.link) window.open(p.link, "_blank", "noopener");
+      return;
+    }
+    if (ui.editing) {
+      if (t.closest("[data-stop]")) return;
+      var selEl = t.closest("[data-sel]");
+      if (selEl && !t.closest("[contenteditable]")) { var k = selEl.getAttribute("data-sel"); if (ui.sel !== k) { ui.sel = k; ui.addAt = null; render(); } return; }
+      if (!selEl && (ui.sel || ui.addAt != null)) { ui.sel = null; ui.addAt = null; render(); }
+    }
+  });
+  function act(name, el, e) {
+    var i = +el.getAttribute("data-i"), p = el.getAttribute("data-p");
+    switch (name) {
+      case "chat": ui.chat = !ui.chat; ui.sheet = null; render(); if (ui.chat) setTimeout(function () { var q = $("#chat-q"); if (q && window.innerWidth > 900) q.focus(); }, 350); break;
+      case "chat-reset": clearInterval(chatTimer); ui.msgs = []; render(); break;
+      case "ask": ask(site.chat[i].q, site.chat[i].a); break;
+      case "ask-go": var q = (window.getSelection() + "").trim().slice(0, 80); hideAsk(); window.getSelection().removeAllRanges(); ask("Tell me more about “" + q + "”", answerFor(q) === site.chatFallback ? "That line is about how Sahil works: end to end, from research to shipped UI, making complex products feel obvious. Ask about a project for the details." : answerFor(q)); break;
+      case "filter": ui.filter = el.getAttribute("data-v"); render(); break;
+      case "note-new": ui.composing = true; ui.noteErr = ""; render(); setTimeout(function () { var x = $("#nt"); if (x) x.focus(); }, 30); break;
+      case "note-cancel": ui.composing = false; ui.noteErr = ""; render(); break;
+      case "note-post": postNote(); break;
+      case "note-hide": var id = el.getAttribute("data-id"), n = (ui.notes || []).filter(function (x) { return x.id === id; })[0]; if (!n || !sb) return; sb.from("notes").update({ hidden: !n.hidden }).eq("id", id).then(function (r) { if (r.error) toast("Couldn't update that note."); else { n.hidden = !n.hidden; render(); } }); break;
+      case "note-del": var id2 = el.getAttribute("data-id"); if (!sb) return; sb.from("notes").delete().eq("id", id2).then(function (r) { if (r.error) toast("Couldn't delete that note."); else { ui.notes = ui.notes.filter(function (x) { return x.id !== id2; }); render(); toast("Note deleted"); } }); break;
+      case "login-close": if (e.target === el) { ui.login = false; if (location.pathname === "/login") history.replaceState({}, "", "/"); render(); } break;
+      case "login-go": signIn(); break;
+      case "sign-out": if (store) store.signOut().then(function () { ui.canEdit = false; ui.editing = false; render(); toast("Signed out"); }); break;
+      case "edit-on": ui.editing = true; hideAsk(); render(); break;
+      case "edit-off": if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); ui.editing = false; ui.sel = null; ui.sheet = null; ui.addAt = null; render(); break;
+      case "undo": if (!hist.length) return; site = JSON.parse(hist.pop()); persist(); render(); break;
+      case "replace": pickPath = el.getAttribute("data-path"); $("#filepick").click(); break;
+      case "fit": fitMedia(p); break;
+      case "settings": ui.sheet = i; ui.chat = false; render(); break;
+      case "sheet-close": ui.sheet = null; render(); break;
+      case "sheet-set": var f = el.getAttribute("data-f"), v = el.getAttribute("data-v"), si = ui.sheet;
+        change(function (s) { var pr = s.projects[si]; pr[f] = v; if (f === "opens" && v === "case" && !pr.case) pr.case = { h1: pr.title, meta: [["Role", "Product Designer"], ["Timeline", "[Timeline]"], ["Scope", "[Scope]"]], sections: [{ label: "Overview", h2: "[Heading]", lede: "[A short intro.]", blocks: [] }] }; }); break;
+      case "sheet-hide": var sh = ui.sheet; change(function (s) { s.projects[sh].hide = !s.projects[sh].hide; }); break;
+      case "del-project": var dp = ui.sheet; ui.sheet = null; ui.sel = null; change(function (s) { s.projects.splice(dp, 1); }); toast("Project deleted. Undo brings it back."); break;
+      case "add-project": change(function (s) { s.projects.push({ slug: "project-" + Date.now().toString(36), title: "New project", meta: "Type Year", ratio: "463/291", opens: "soon", img: "", case: null }); }); ui.sheet = site.projects.length - 1; ui.chat = false; render(); break;
+      case "add-open": ui.addAt = ui.addAt === i ? null : i; render(); break;
+      case "add-block": var k = el.getAttribute("data-k"); ui.addAt = null;
+        if (k === "section") change(function (s) { getP(s, p.replace(/\.\d+$/, "")).splice(i + 1, 0, { label: "New section", h2: "Section heading", lede: "A short intro.", blocks: [] }); });
+        else change(function (s) { getP(s, p).blocks.push(TPL[k]()); });
+        break;
+      case "del-section": var secs = "projects." + projIndex(ui.slug) + ".case.sections"; ui.addAt = null; change(function (s) { getP(s, secs).splice(i, 1); }); toast("Section deleted. Undo brings it back."); break;
+      case "del-block": var parts = p.split("."), bi = +parts.pop(), arr = parts.join("."); ui.sel = null; change(function (s) { getP(s, arr).splice(bi, 1); }); break;
+      case "add-row": change(function (s) { getP(s, p).rows.push({ img: "", ratio: "422/236", h: "Title", d: "A short line." }); }); break;
+      case "sec-h2": change(function (s) { getP(s, p).h2 = "New heading"; }); break;
+      case "sec-lede": change(function (s) { getP(s, p).lede = "A short intro to this section."; }); break;
+      case "add-fun": change(function (s) { s.fun.push({ title: "New work", tag: (s.funTags || [])[0] || "", h: 240, img: "", link: "" }); }); break;
+      case "del-fun": ui.sel = null; change(function (s) { s.fun.splice(i, 1); }); break;
+      case "add-gal": change(function (s) { s.gallery.push({ group: "", img: "", label: "", h: 200 }); }); break;
+      case "del-gal": ui.sel = null; change(function (s) { s.gallery.splice(i, 1); }); break;
+      case "add-bio": change(function (s) { s.bio.push("A new paragraph."); }); break;
+      case "del-bio": change(function (s) { s.bio.pop(); }); break;
+      case "add-job": change(function (s) { s.jobs.push({ y: "Year", org: "Company", role: "Role" }); }); break;
+      case "del-job": change(function (s) { s.jobs.splice(i, 1); }); break;
+      case "add-q": change(function (s) { s.chat.push({ q: "A new question?", a: "The answer." }); }); break;
+      case "del-q": change(function (s) { s.chat.pop(); }); break;
+    }
+  }
+  document.addEventListener("focusout", function (e) {
+    var el = e.target;
+    if (!ui.editing || !el.getAttribute) return;
+    var path = el.getAttribute("data-path");
+    if (path && el.isContentEditable) {
+      var v = el.innerText.replace(/\n+$/, "").replace(/ /g, " ");
+      if (getP(site, path) !== v) {
+        change(function (s) { setP(s, path, v); }, { quiet: true });
+        if (/^(projects\.\d+\.title|links\.\d+\.0)$/.test(path) || /\.(h2|lede|label)$/.test(path)) setTimeout(function () { if (!document.activeElement || !document.activeElement.isContentEditable) render(); }, 0);
+      }
+    }
+  });
+  document.addEventListener("input", function (e) {
+    var f = e.target.getAttribute && e.target.getAttribute("data-field");
+    if (f) { var v = e.target.value; change(function (s) { setP(s, f, v); }, { throttle: true, quiet: true }); if (/projects\.\d+\.(title|meta)/.test(f)) { var m = f.match(/projects\.(\d+)\.(title|meta)/); var cap = $('[data-path="' + f + '"]'); if (cap) cap.textContent = v; } return; }
+    if (ui.editing && e.target.isContentEditable) setStatus("busy");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (!ui.editing) return;
+    var el = e.target;
+    if (el.isContentEditable && e.key === "Enter" && !e.shiftKey && /^(H1|H2|H3|SPAN)$/.test(el.tagName)) { e.preventDefault(); el.blur(); }
+    if (el.isContentEditable && e.key === "Escape") el.blur();
+  });
+  document.addEventListener("submit", function (e) {
+    if (e.target.getAttribute("data-form") === "chat") {
+      e.preventDefault(); var inp = $("#chat-q"), q = inp.value.trim(); if (!q) return; inp.value = ""; ask(q, answerFor(q));
+    }
+  });
+  document.addEventListener("paste", function (e) {
+    if (!e.target.isContentEditable) return;
+    e.preventDefault(); var t = (e.clipboardData || window.clipboardData).getData("text/plain"); document.execCommand("insertText", false, t);
+  });
+  /* drag to reorder (projects) */
+  document.addEventListener("dragstart", function (e) {
+    var c = e.target.closest && e.target.closest("[data-card]"); if (!c || !ui.editing) return;
+    ui.drag = +c.getAttribute("data-card"); c.classList.add("dragging");
+    try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(ui.drag)); } catch (x) {}
+  });
+  document.addEventListener("dragover", function (e) {
+    if (ui.drag == null) return; var c = e.target.closest && e.target.closest("[data-card]"); if (!c) return;
+    e.preventDefault(); var i = +c.getAttribute("data-card");
+    if (ui.drop !== i) { $$(".card.dropT").forEach(function (x) { x.classList.remove("dropT"); }); if (i !== ui.drag) c.classList.add("dropT"); ui.drop = i; }
+  });
+  document.addEventListener("drop", function (e) {
+    if (ui.drag == null) return; e.preventDefault();
+    var from = ui.drag, to = ui.drop; ui.drag = ui.drop = null;
+    if (to == null || from === to) { render(); return; }
+    change(function (s) { var m = s.projects.splice(from, 1)[0]; s.projects.splice(to, 0, m); });
+  });
+  document.addEventListener("dragend", function () { if (ui.drag != null) { ui.drag = ui.drop = null; render(); } });
 
-        <section class="sec exp" id="experience">
-          <div class="reveal-fade"><h2${E("experienceTitle", "Experience")}>${esc(S.experienceTitle ?? "Experience")}</h2></div>
-          <div class="exp-list"${LC("experience")}>${vis(S.experience).map((x, i) => { const k = ix(S.experience, x), X = "experience." + k; return `<div class="reveal" style="${d(i)}"${LI("experience", k)}><div class="exp-item">
-            ${x.logo ? `<div class="avatar" data-m="${X}|logo" data-msmall><img src="${esc(x.logo)}" alt=""></div>` : `<div class="avatar ph round ${x.gray ? "gray" : ""}" style="--h:${x.hue ?? 0}" data-m="${X}|logo" data-msmall>${esc((x.org || "?")[0])}</div>`}
-            <div class="exp-t"><div class="exp-row"><b${E(X + ".org", "Company")}>${esc(x.org)}</b><span${E(X + ".years", "Years")}>${esc(x.years)}</span></div>${show(x.sub) ? `<small${E(X + ".sub", "Optional detail")}>${md(x.sub)}</small>` : ""}</div>
-          </div></div>`; }).join("")}</div>
-        </section>
+  /* ---------- case transition + scrollspy ---------- */
+  function openCase(slug, card) {
+    var tile = card && card.querySelector(".tile"), f = tile ? tile.getBoundingClientRect() : null;
+    go("/work/" + slug);
+    ui.sec = 0;
+    if (!f) return;
+    requestAnimationFrame(function () {
+      var h = document.getElementById("case-hero"); if (!h || !h.animate) return;
+      var r = h.getBoundingClientRect();
+      h.animate([{ transformOrigin: "0 0", transform: "translate(" + (f.left - r.left) + "px," + (f.top - r.top) + "px) scale(" + (f.width / r.width) + "," + (f.height / r.height) + ")" }, { transformOrigin: "0 0", transform: "none" }], { duration: 650, easing: "cubic-bezier(.22,1,.36,1)" });
+    });
+  }
+  window.addEventListener("scroll", function () {
+    if (ui.page !== "case") return;
+    var cur = 0; $$("[data-sec]").forEach(function (s) { if (s.getBoundingClientRect().top < 260) cur = +s.getAttribute("data-sec"); });
+    if (cur !== ui.sec) { ui.sec = cur; $$("[data-sec-link]").forEach(function (a) { var on = +a.getAttribute("data-sec-link") === cur; a.style.color = on ? "#e65f2e" : "rgba(50,64,79,.4)"; var mk = a.querySelector(".mk"); if (on && !mk) a.insertAdjacentHTML("afterbegin", '<span class="mk"></span>'); if (!on && mk) mk.remove(); }); }
+  }, { passive: true });
 
-        <section class="sec comm-sec" id="community">
-          <div class="reveal-fade"><div class="sec-head"><h2${E("communitiesTitle", "Title")}>${esc(S.communitiesTitle)}</h2><p><span${E("communitiesSub", "Subtitle")}>${esc(S.communitiesSub)}</span> ${I.heart}</p></div></div>
-          <div class="comm-list">
-            <div class="comm-list" style="padding:0"${LC("communities")}>${vis(S.communities).map((c, i) => commHTML(c, i, i, "communities")).join("")}</div>
-            ${vis(S.archive).length || ED() ? `<div class="archive s-group ${archOpen ? "open" : ""}" id="archive">
-              <button class="archive-btn ptr" id="archBtn"><span>Archive</span>${I.chev}</button>
-              <div class="collapse"><div><div${LC("archive")}>${vis(S.archive).map((c, i) => commHTML(c, i + S.communities.length, 0, "archive")).join("")}</div></div></div></div>` : ""}
-          </div>
-        </section>
+  /* ---------- custom cursor ---------- */
+  var cur = $("#cursor"), lab = $(".cur-lb"), fine = window.matchMedia("(pointer:fine)").matches && !window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+  if (fine) document.documentElement.classList.add("fine");
+  function modeAt(t) {
+    if (!t || !t.closest) return "dot";
+    if (t.isContentEditable || t.closest("[contenteditable=plaintext-only],[contenteditable=true]")) return "caret";
+    if (t.closest("a,button,label,[data-sel],.chip")) return "small";
+    if (t.closest("textarea,input")) return "caret";
+    var tx = t.closest("h1,h2,h3,h4,p,li,span,div,td,th");
+    if (tx && Array.prototype.some.call(tx.childNodes, function (n) { return n.nodeType === 3 && n.data.trim(); })) return "caret";
+    return "dot";
+  }
+  document.addEventListener("mousemove", function (e) {
+    if (!fine) return;
+    var t = e.target, lb = t.closest && t.closest("[data-cursor]"), label = lb ? lb.getAttribute("data-cursor") : "";
+    var m = label ? "lab" : modeAt(t);
+    cur.className = m + (label && lb.hasAttribute("data-pill") ? " pill" : "");
+    if (label) lab.textContent = label;
+    var dx = label || m === "small" ? 4 : m === "caret" ? 1.5 : 7, dy = label ? 11 : m === "caret" ? 10 : m === "small" ? 4 : 7;
+    cur.style.transform = "translate(" + (e.clientX - dx) + "px," + (e.clientY - dy) + "px)";
+    cur.style.opacity = 1;
+  }, { passive: true });
+  document.addEventListener("mouseleave", function () { cur.style.opacity = 0; });
 
-        <section class="sec quotes" id="philosophy">
-          <div class="reveal-fade"><div class="sec-head"><h2${E("quotesTitle", "Title")}>${esc(S.quotesTitle)}</h2><p${E("quotesSub", "Subtitle")}>${esc(S.quotesSub)}</p></div></div>
-          <div class="q-grid"${LC("quotes")}>${vis(S.quotes).map((q, i) => { const k = ix(S.quotes, q), Q = "quotes." + k; return `<div class="reveal" style="${d(i)};height:100%"${LI("quotes", k)}><div class="q-card"><div class="q-in">
-            <p class="em"${E(Q + ".emoji", "✦")}>${esc(q.emoji)}</p><h4${E(Q + ".title", "A short principle")}>${esc(q.title)}</h4><div><p class="qt"${E(Q + ".text", "The quote")}>${md(q.text)}</p><p class="qa"${E(Q + ".author", "Who said it")}>${esc(q.author)}</p></div>
-          </div></div></div>`; }).join("")}</div>
-        </section>
+  /* ---------- select text → Ask SahiLLM ---------- */
+  function hideAsk() { var a = $("#askpop"); if (a) a.className = ""; }
+  document.addEventListener("mouseup", function (e) {
+    if (e.target.closest && e.target.closest("#askpop")) return;
+    setTimeout(function () {
+      if (ui.editing) return;
+      var s = window.getSelection(), txt = s ? (s + "").trim() : "", a = $("#askpop");
+      if (!txt || !s.rangeCount) { hideAsk(); return; }
+      var n = s.anchorNode && (s.anchorNode.nodeType === 3 ? s.anchorNode.parentElement : s.anchorNode);
+      if (!n || !n.closest("#main")) return;
+      var r = s.getRangeAt(0).getBoundingClientRect();
+      a.style.left = Math.max(8, Math.round(r.left + r.width / 2 - 60)) + "px"; a.style.top = Math.max(8, Math.round(r.top - 44)) + "px"; a.className = "on";
+    }, 0);
+  });
+  document.addEventListener("mousedown", function (e) { if (e.target.closest && e.target.closest("#askpop")) e.preventDefault(); });
 
-        <section class="sec shelf" id="shelf">
-          <div class="reveal-fade"><div class="sec-head"><h2${E("shelfTitle", "Title")}>${esc(S.shelfTitle)}</h2><p${E("shelfSub", "Subtitle")}>${esc(S.shelfSub)}</p></div></div>
-          <div class="shelf-rows"${LC("shelves")}>${vis(S.shelves).map((s, si) => `<div class="s-row" id="s-${slug(s.name)}"${LI("shelves", ix(S.shelves, s), "shelf")}><div class="reveal" style="${d(si + 1, 0.1)}">
-            <div class="s-bar"><div class="s-bar-top">
-              <div class="f-pills" data-shelf="${si}"><div class="f-ind"></div>${s.filters.map((f, fi) => `<button class="f-pill ptr ${fi ? "" : "active"}" data-f="${fi}"><span>${esc(f.label)} <i>${f.items.length}</i></span></button>`).join("")}</div>
-              ${s.link ? `<a class="s-link" href="${esc(s.link.href)}"${ext(s.link.href)}><span${E(`shelves.${ix(S.shelves, s)}.link.label`, "Link")}>${esc(s.link.label)}</span> ${I.arrow}</a>` : ""}
-            </div><div class="rule"></div></div>
-            <div class="s-items" id="si-${si}"></div>
-          </div></div>`).join("")}</div>
-        </section>
-
-        <section class="sec lore" id="lore">
-          <div class="reveal-fade"><div class="sec-head"><h2${E("loreTitle", "Title")}>${esc(S.loreTitle)}</h2><p${E("loreSub", "Subtitle")}>${esc(S.loreSub)}</p></div></div>
-          <div class="l-grid"${LC("lore")}>${vis(S.lore).map((l, i) => { const k = ix(S.lore, l), L = "lore." + k; return `<div class="reveal" style="${d(i % 3)}"${LI("lore", k, "lore")}><a class="l-card" href="${esc(l.href || "#")}"${ext(l.href)}>
-            ${l.video ? media({ ...l, image: "" }, "", "", "", L) : media({ hue: l.hue, gray: l.gray, title: l.title }, "", "", l.image ? `<div class="scl" style="background:url('${esc(l.image)}') center/cover"></div>` : `<div class="scl"></div>`, L)}
-            <div class="l-txt"><div class="l-top"><b><span${E(L + ".title", "Title")}>${esc(l.title)}</span> <i>• <span${E(L + ".year", "Year")}>${esc(l.year)}</span></i></b>${I.arrow}</div><p${E(L + ".desc", "A line about it")}>${md(l.desc)}</p></div>
-          </a></div>`; }).join("")}</div>
-        </section>
-      </div></div></div>`;
-
-    // shelves
-    vis(S.shelves).forEach((s, si) => {
-      const wrap = $(`.f-pills[data-shelf="${si}"]`, view), fi = $(".f-ind", wrap), box = $("#si-" + si, view);
-      const sk = ix(S.shelves, s);
-      const show = (k, first) => {
-        if (!s.filters[k]) k = 0;
-        if (!s.filters[k]) { box.innerHTML = ""; return; }
-        shelfSel[sk] = k;
-        const FP = `shelves.${sk}.filters.${k}.items`;
-        box.setAttribute("data-lc", FP);
-        const b = $(`.f-pill[data-f="${k}"]`, wrap);
-        $$(".f-pill", wrap).forEach(x => x.classList.toggle("active", x === b));
-        if (first) fi.style.transition = "none";
-        fi.style.transform = `translate3d(${b.offsetLeft}px,0,0)`; fi.style.width = b.offsetWidth + "px";
-        if (first) { fi.offsetWidth; fi.style.transition = ""; }
-        const items = s.filters[k].items;
-        box.innerHTML = (ED() ? items : items.slice(0, 5)).map((it, i) => {
-          const o = typeof it === "string" ? { title: it } : it;
-          if (o.hidden && !ED()) return "";
-          return `<div class="s-it ${s.shape === "square" ? "square" : "book"}" style="animation-delay:${(i * 0.04).toFixed(2)}s" title="${esc(o.title)}"${LI(FP, i)}>${media(o, "", "", "", FP + "." + i)}<p${E(typeof it === "string" ? `${FP}.${i}` : `${FP}.${i}.title`, "Title")}>${esc(o.title)}</p></div>`;
-        }).join("");
-        wireMedia(box);
+  /* ---------- backend ---------- */
+  function signIn() {
+    var err = $("#login-err");
+    if (!sb) { if (err) err.textContent = "Sign-in isn't available right now."; return; }
+    if (err) err.textContent = "Redirecting…";
+    sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + "/" } }).then(function (r) { if (r.error && err) err.textContent = r.error.message; });
+  }
+  function initBackend() {
+    if (!CFG.supabaseUrl || !CFG.supabaseAnonKey) return Promise.resolve();
+    return import("/vendor/supabase.js").then(function (mod) {
+      sb = mod.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true } });
+      var allow = (CFG.editors || []).map(function (x) { return String(x).toLowerCase(); });
+      store = {
+        save: function (data) { return sb.from(CFG.table).upsert({ id: CFG.contentRow, data: data, updated_at: new Date().toISOString() }).then(function (r) { if (r.error) throw r.error; }); },
+        upload: function (file) {
+          var ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+          var path = "v2/" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + "." + ext;
+          return sb.storage.from(CFG.bucket).upload(path, file, { contentType: file.type, upsert: false }).then(function (r) { if (r.error) throw r.error; return sb.storage.from(CFG.bucket).getPublicUrl(path).data.publicUrl; });
+        },
+        signOut: function () { return sb.auth.signOut(); }
       };
-      $$(".f-pill", wrap).forEach(b => on(b, "click", () => show(+b.dataset.f)));
-      requestAnimationFrame(() => show(shelfSel[sk] || 0, true));
-    });
-    // archive toggle
-    const ab = $("#archBtn", view);
-    if (ab) on(ab, "click", () => { archOpen = $("#archive", view).classList.toggle("open"); });
-    // lightboxes
-    on($("#hiPhoto", view), "click", () => openLB([{ image: H.photo, hue: 280, ratio: 0.75, cap: md(H.photoCaption) }], 0));
-    $$(".photo", view).forEach(p => on(p, "click", () => {
-      const c = [...vis(S.communities), ...vis(S.archive)].find(x => x.name === p.dataset.c);
-      openLB(c.photos.map((ph, i) => ({ ...ph, ratio: ph.shape === "wide" ? 1.2 : 0.83, hue: ph.hue ?? 30 + i * 25, cap: esc(ph.caption) })), +p.dataset.p);
-    }));
-    wireSide(side);
-  }
-
-  /* ---------- lightbox ---------- */
-  let lbEl = null;
-  function openLB(items, idx) {
-    closeLB(true);
-    lbEl = document.createElement("div");
-    lbEl.className = "lb";
-    const draw = () => {
-      const it = items[idx];
-      lbEl.innerHTML = `<div class="bd"></div><button class="ghost ptr" aria-label="Close">${I.close}</button>
-        <figure>${media(it, "", `aspect-ratio:${it.ratio || 0.78}`)}<figcaption>${it.cap || ""}</figcaption></figure>`;
-      wireMedia(lbEl);
-      $(".ghost", lbEl).onclick = e => { e.stopPropagation(); closeLB(); };
-    };
-    draw();
-    lbEl.addEventListener("click", e => { if (!e.target.closest(".media")) closeLB(); });
-    lbEl._key = e => {
-      if (e.key === "Escape") closeLB();
-      if (e.key === "ArrowRight" && idx < items.length - 1) { idx++; draw(); }
-      if (e.key === "ArrowLeft" && idx > 0) { idx--; draw(); }
-    };
-    document.addEventListener("keydown", lbEl._key);
-    document.body.appendChild(lbEl);
-    document.documentElement.style.overflow = "hidden";
-  }
-  function closeLB(now) {
-    if (!lbEl) return;
-    const el = lbEl; lbEl = null;
-    document.removeEventListener("keydown", el._key);
-    document.documentElement.style.overflow = "";
-    if (now) return el.remove();
-    el.classList.add("out");
-    setTimeout(() => el.remove(), 200);
-  }
-
-  /* ---------- tooltips ---------- */
-  let tipEl = null, tipFor = null;
-  document.addEventListener("mouseover", e => {
-    const t = e.target.closest("[data-tip]");
-    if (t === tipFor) return;
-    if (tipEl) { const old = tipEl; old.classList.remove("show"); setTimeout(() => old.remove(), 130); tipEl = null; }
-    tipFor = t;
-    if (!t || matchMedia("(hover:none)").matches) return;
-    tipEl = document.createElement("div"); tipEl.className = "tip"; tipEl.textContent = t.dataset.tip;
-    document.body.appendChild(tipEl);
-    const r = t.getBoundingClientRect(), w = tipEl.offsetWidth;
-    tipEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
-    tipEl.style.top = (r.bottom + 8) + "px";
-    requestAnimationFrame(() => tipEl && tipEl.classList.add("show"));
-  });
-  const hideTip = () => { if (tipEl) { tipEl.remove(); tipEl = null; } tipFor = null; };
-  document.addEventListener("pointerdown", () => { if (tipEl) { tipEl.remove(); tipEl = null; } }, true);
-
-  /* ---------- project windows ---------- */
-  const host = h => { try { return new URL(h).hostname.replace(/^www\./, ""); } catch { return h; } };
-  const paras = (arr, P) => (arr || []).map((p, i) => `<p${P ? E(`${P}.${i}`, "Write something…") + ` data-para="${P}"` : ""}>${md(p)}</p>`).join("") || (P && ED() ? `<p${E(P + ".0", "Write something…")} data-para="${P}"></p>` : "");
-  const stackHTML = (st, P) => `<div class="stack"${P ? ` data-g="stack:${P}"` : ""}>${(st || []).map(([k, v]) => `<div><b>${esc(k)}</b><div>${v.map(x => `<span>${esc(x)}</span>`).join("")}</div></div>`).join("")}${P && ED() && !(st || []).length ? `<div><b>Tools</b><div><span>Use the gear to add tools</span></div></div>` : ""}</div>`;
-  const viewBtn = v => v && v.href ? `<a class="btn-p" href="${esc(v.href)}" target="_blank" rel="noopener"><span>${esc(v.label || "View")}</span>${v.icon && I[v.icon] ? I[v.icon] : ""}${I.arrow}</a>` : "";
-  const R_ = (cls, inner, fade, B) => `<div class="cs"${B ? ` data-b="${B.path}"${LI(B.list, B.i, "block")}` : ""}><div class="${fade ? "reveal-fade" : "reveal"}">${`<div class="${cls}">${inner}</div>`}</div></div>`;
-
-  function blockHTML(b, i, P) {
-    const B = P ? { path: `${P}.blocks.${i}`, list: `${P}.blocks`, i } : null, bp = B ? B.path : "";
-    const e = (k, ph) => B ? E(`${bp}.${k}`, ph) : "";
-    switch (b.type) {
-      case "mission": return R_("cs-mission", `<div class="l"><p class="lbl"${e("label", "Label")}>${esc(b.label ?? "The Mission")}</p><p class="st"${e("statement", "One sentence on what you set out to do")}>${md(b.statement)}</p></div><div class="cs-prose">${paras(b.body, B && bp + ".body")}</div>`, 0, B);
-      case "divider": return R_("cs-div", `<div class="hline"></div>`, 0, B);
-      case "feature": return R_("cs-feature", `<div class="l"><div class="hd"><p class="lbl"${e("label", "Label")}>${esc(b.label || "")}</p><h3${e("title", "A result you're proud of")}>${md(b.title)}</h3>${show(b.subtitle) ? `<p${e("subtitle", "Optional detail")}>${md(b.subtitle)}</p>` : ""}</div>
-          ${b.image !== undefined || b.video ? `<div class="pic"><div class="tw ptr" data-lb="1">${media({ image: b.image, video: b.video, poster: b.poster, vAuto: b.vAuto, vLoop: b.vLoop, vSound: b.vSound, vHover: b.vHover, hue: 280 }, "", "", "", bp)}</div></div>` : ""}</div>
-        <div class="r">${b.people || (B && ED()) ? `<div class="ppl"><p class="lbl"${e("sideLabel", "Team")}>${esc(b.sideLabel || "Team")}</p><div style="display:flex;flex-direction:column"${B ? LC(bp + ".people") : ""}>${(b.people || []).map((p, k) => `<div${B ? LI(bp + ".people", k, "person") : ""}><a href="${esc(p.href || "#")}"${ext(p.href)}${e(`people.${k}.name`, "Name")}>${esc(p.name)}</a></div>`).join("")}</div></div>` : ""}
-          <div class="body">${paras(b.body, B && bp + ".body")}</div></div>`, 0, B);
-      case "text": return R_("cs-text", `<div class="l"><p class="lbl"${e("label", "Label")}>${esc(b.label || "")}</p>${show(b.title) ? `<h3${e("title", "Heading")}>${md(b.title)}</h3>` : ""}</div><div class="cs-prose">${paras(b.body, B && bp + ".body")}</div>`, 0, B);
-      case "callout": return R_("cs-call", `<div class="panel"><div class="in"><div class="ic"${e("emoji", "✦")}>${esc(b.emoji || "✦")}</div><div class="tx"><p${e("text", "A short note")}>${md(b.text)}</p>${show(b.sub) ? `<p${e("sub", "Optional second line")}>${md(b.sub)}</p>` : ""}</div></div></div>`, 0, B);
-      case "gallery": return R_("cs-gal", `<div class="g" data-n="${(b.images || []).length}"${B ? LC(bp + ".images") : ""}>${(b.images || []).map((im, k) => `<div class="gi"${B ? LI(bp + ".images", k) : ""}>${media({ ...im, hue: im.hue ?? 20 + k * 60 }, "ptr", "", "", B ? `${bp}.images.${k}` : "")}</div>`).join("")}</div>${show(b.caption) ? `<p${e("caption", "Caption")}>${md(b.caption)}</p>` : ""}`, 0, B);
-      case "image": return R_("cs-img", `${media({ image: b.image, video: b.video, poster: b.poster, vAuto: b.vAuto, vLoop: b.vLoop, vSound: b.vSound, vHover: b.vHover, hue: b.hue ?? 200 }, "", `aspect-ratio:${b.ratio || 1.85}`, "", bp)}${show(b.caption) ? `<p${e("caption", "Caption")}>${md(b.caption)}</p>` : ""}`, 0, B);
-      default: return "";
-    }
-  }
-  function alsoHTML(p) {
-    const pool = vis(S.projects).filter(x => x.slug !== p.slug && x.type !== "link");
-    const start = S.projects.indexOf(p);
-    const pick = [...pool.filter(x => S.projects.indexOf(x) > start), ...pool].slice(0, 2);
-    if (!pick.length) return "";
-    return `<div class="cs"><div class="reveal-fade"><div class="cs-also"><p>Also check out...</p><div class="g">${pick.map(x => `
-      <a class="also" href="#p-${esc(x.slug)}" data-proj="${esc(x.slug)}"><div class="fr">${media(x)}</div>
-        <div class="t"><span>${esc(x.title)} <i>• ${esc(x.year)}</i></span><p>${esc(x.description || "")}</p></div></a>`).join("")}</div></div></div></div>`;
-  }
-  function caseHTML(p) {
-    const P = "projects." + ix(S.projects, p);
-    return `<div class="pm-body swap" data-pb="${P}">
-      <div class="cs" data-cshead><div class="cs-head">
-        <div class="reveal-fade"><div class="cs-logo ${p.logo ? "" : "ph"}" style="--h:${p.hue ?? 260}" data-m="${P}|logo" data-msmall>${p.logo ? `<img src="${esc(p.logo)}" alt="">` : esc((p.title || "?")[0])}</div></div>
-        <div class="cs-tm"><div class="reveal-fade"><h1 class="cs-title"${E(P + ".title", "Project title")}>${esc(p.title)}</h1></div>
-          <div class="cs-facts"${LC(P + ".facts")}>${(p.facts || []).map(([k, v], i) => `<div class="reveal-fade" style="${d(i, .05)}"${LI(P + ".facts", i)}><b${E(`${P}.facts.${i}.0`, "Label")}>${esc(k)}</b><span${E(`${P}.facts.${i}.1`, "Value")}>${md(v)}</span></div>`).join("")}</div></div>
-        <div class="reveal-fade"><div class="hline"></div></div>
-        <div class="reveal"><div class="cs-hero">${media(p, "", "", "", P)}</div></div>
-      </div></div>
-      ${(p.blocks || []).map((b, i) => blockHTML(b, i, P)).join("")}
-      ${alsoHTML(p)}
-    </div>`;
-  }
-  function sideHTML_(p) {
-    const P = "projects." + ix(S.projects, p);
-    return `<div class="pm-body swap" style="padding:0" data-pb="${P}"><div class="sp"><div class="sp-in">
-      <header class="sp-head"><div class="sp-t"><h1><span${E(P + ".title", "Title")}>${esc(p.title)}</span> <i>•</i> <i${E(P + ".year", "Year")}>${esc(p.year)}</i></h1>${show(p.description) ? `<p${E(P + ".description", "A one-line description")}>${md(p.description)}</p>` : ""}</div>
-        <div class="sp-act">${p.site ? `<a class="ic-btn" href="${esc(p.site)}" target="_blank" rel="noopener" aria-label="${esc(host(p.site))}" data-tip="${esc(host(p.site))}">${I.chain}</a>` : ""}${viewBtn(p.viewOn)}</div></header>
-      <div class="sp-meta"><div class="hline"></div>${stackHTML(p.stack, P)}</div>
-      <div class="sp-media">${media({ ...(p.preview || {}), hue: (p.preview || {}).hue ?? (p.hue ?? 200) }, "", `aspect-ratio:${(p.preview || {}).ratio || 3248 / 2160}`, "", P + ".preview")}</div>
-      <div style="display:contents"${LC(P + ".more")}>${(p.more || []).map((m, i) => `<div class="sp-media"${LI(P + ".more", i)}>${media({ ...m, hue: m.hue ?? (p.hue ?? 200) + (i + 1) * 30 }, "", `aspect-ratio:${m.ratio || 3248 / 2160}`, "", `${P}.more.${i}`)}</div>`).join("")}</div>
-    </div></div></div>`;
-  }
-  function embedHTML(p) {
-    return `<div class="em-wrap">${p.embed ? `<iframe src="${esc(p.embed)}" title="${esc(p.title)}" loading="lazy" allow="fullscreen; clipboard-write"></iframe>`
-      : `<div class="em-empty">${media(p)}<p>${ED() ? `Add the link to your live project with the <b>gear</b> at the top left to show it here.` : `This live project will appear here soon.`}</p></div>`}</div>`;
-  }
-  function popHTML(p) {
-    return `<div class="pop"><div class="pop-in">
-      <div class="pop-hd"><p>${esc(p.title)} <i>•</i> <i>${esc(p.year)}</i></p>${viewBtn(p.viewOn)}</div>
-      <div class="hline"></div>${stackHTML(p.stack)}
-      ${media({ ...(p.preview || {}), hue: p.hue })}
-    </div></div>`;
-  }
-
-  let pm = null;
-  function openProject(slug, full, fromRoute) {
-    const p = S.projects.find(x => x.slug === slug);
-    if (!p) return false;
-    if (p.type === "link") { window.open(p.href, "_blank", "noopener"); return false; }
-    hideTip();
-    if (pm && pm.slug === slug) { setFull(full); return true; }
-    if (pm) { // swap content in place (from "Also check out")
-      pm.slug = slug;
-      const sc = pm.el.querySelector(".pm-scroll");
-      pm.el.classList.toggle("embed", p.type === "embed");
-      fill(p); sc && (sc.scrollTop = 0); setFull(full);
-      return true;
-    }
-    const el = document.createElement("div");
-    el.className = "pm" + (p.type === "case" ? "" : " slow") + (p.type === "embed" ? " embed" : "");
-    el.innerHTML = `<div class="pm-bd"></div><div class="pm-card" role="dialog" aria-modal="true" aria-label="${esc(p.title)}">
-      <div class="pm-fade"></div>
-      <div class="pm-tl"><button class="pm-exp ptr" aria-label="Expand" data-tip="Expand">${I.expand}</button></div>
-      <div class="pm-tr" style="display:none"><div style="position:relative;display:inline-flex"><button class="pm-info ptr" aria-label="Project info" data-tip="Project info">${I.info}</button></div></div>
-      <div class="pm-main" style="display:flex;flex-direction:column;flex:1;min-height:0"></div></div>`;
-    document.body.appendChild(el);
-    pm = { el, slug, back: fromRoute || "work" };
-    document.documentElement.classList.add("locked");
-    el.querySelector(".pm-bd").addEventListener("click", () => closeProject());
-    el.querySelector(".pm-exp").addEventListener("click", () => { const f = !el.classList.contains("full"); location.hash = "p-" + pm.slug + (f ? "-full" : ""); });
-    el.querySelector(".pm-info").addEventListener("click", e => { e.stopPropagation(); togglePop(); });
-    el.addEventListener("click", e => {
-      const a = e.target.closest("[data-proj]");
-      if (a) { e.preventDefault(); location.hash = "p-" + a.dataset.proj; return; }
-      if (!e.target.closest(".pop, .pm-info")) togglePop(false);
-      const lb = e.target.closest("[data-lb], .cs-gal .media");
-      if (lb) { const m = lb.matches(".media") ? lb : lb.querySelector(".media"); openLB([{ image: m.querySelector("img")?.getAttribute("src") || "", hue: 280, ratio: 0.78, cap: "" }], 0); }
-    });
-    fill(p);
-    setFull(full, true);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("show")));
-    return true;
-  }
-  function fill(p) {
-    const main = pm.el.querySelector(".pm-main");
-    pm.el.classList.toggle("embed", p.type === "embed");
-    pm.el.classList.toggle("slow", p.type !== "case");
-    pm.el.querySelector(".pm-tr").style.display = p.type === "embed" ? "" : "none";
-    togglePop(false);
-    if (p.type === "embed") main.innerHTML = embedHTML(p);
-    else main.innerHTML = `<div class="pm-scroll">${p.type === "case" ? caseHTML(p) : sideHTML_(p)}</div>`;
-    const sc = main.querySelector(".pm-scroll");
-    if (sc) { let t; sc.addEventListener("scroll", () => { sc.classList.add("scrolling"); clearTimeout(t); t = setTimeout(() => sc.classList.remove("scrolling"), 900); }, { passive: true }); }
-    wireMedia(main); wireReveal(main);
-    pm.el.querySelector(".pm-card").setAttribute("aria-label", p.title);
-    document.dispatchEvent(new Event("app:project"));
-  }
-  function togglePop(force) {
-    if (!pm) return;
-    const wrap = pm.el.querySelector(".pm-tr > div"), btn = pm.el.querySelector(".pm-info");
-    const open = wrap.querySelector(".pop");
-    const want = force === undefined ? !open : force;
-    if (open && !want) { open.remove(); btn.classList.remove("on"); }
-    if (!open && want) { const p = S.projects.find(x => x.slug === pm.slug); wrap.insertAdjacentHTML("beforeend", popHTML(p)); wireMedia(wrap); btn.classList.add("on"); }
-  }
-  function setFull(full, instant) {
-    if (!pm) return;
-    const el = pm.el, b = el.querySelector(".pm-exp");
-    if (instant) { el.style.transition = "none"; el.querySelector(".pm-card").style.transition = "none"; }
-    el.classList.toggle("full", !!full);
-    b.innerHTML = full ? I.shrink : I.expand;
-    b.dataset.tip = full ? "Collapse" : "Expand"; b.setAttribute("aria-label", b.dataset.tip);
-    if (instant) { el.offsetWidth; el.style.transition = ""; el.querySelector(".pm-card").style.transition = ""; }
-  }
-  function closeProject(fromRouter) {
-    if (!pm) return;
-    const { el, back } = pm; pm = null; hideTip();
-    el.classList.remove("show");
-    setTimeout(() => { el.remove(); if (!pm) document.documentElement.classList.remove("locked"); }, el.classList.contains("slow") ? 500 : 400);
-    if (!fromRouter) location.hash = back === "work" ? "work" : back;
-  }
-  document.addEventListener("keydown", e => {
-    if (e.key !== "Escape" || lbEl || !pm) return;
-    const pop = pm.el.querySelector(".pop");
-    if (pop) togglePop(false); else closeProject();
-  });
-
-  /* ---------- design system page ---------- */
-  function renderDS() {
-    const css = getComputedStyle(document.documentElement);
-    const v = n => css.getPropertyValue(n).trim();
-    const groups = [
-      { name: "Primary", tag: "c", desc: "The neutral backbone (zinc).", items: [["--z900", "Headings, icons"], ["--z700", "Name, section headings"], ["--z600", "Active nav, body copy"], ["--z500", "Secondary body"], ["--z400", "Muted labels, captions"], ["--z300", "Counts, muted icons"], ["--z200", "Shimmer, borders"], ["--z100", "Dividers, pill borders"], ["--z50", "Soft fills"]] },
-      { name: "Accent", tag: "c", desc: "Blue is the single accent for links, buttons, active states and selection.", items: [["--blue6", "Link hover"], ["--blue", "Links, buttons, active"], ["#60a5fa", "Button hover"], ["#dbeafe", "Selection background"]] },
-      { name: "Header", tag: "o", desc: "The drifting header gradient.", items: [["#d5e0ff", "Gradient top"], ["#f5e2ff", "Gradient middle"], ["#fde9fa", "Gradient pink"]] }
-    ];
-    const col = c => c.startsWith("--") ? v(c) : c;
-    const side = [["overview", "Overview"], ["color", "Color"], ["typography", "Typography"], ["spacing", "Spacing"], ["radius", "Borders"], ["shadows", "Shadows"], ["motion", "Motion"], ["components", "Components"]].map(([id, label]) => ({ id: "ds-" + id, label }));
-    view.innerHTML = `<div class="split" style="padding-top:24px"><aside class="side"><nav>${sideHTML(side)}</nav></aside><div class="content"><div class="about-col" style="gap:72px">
-      <section class="ds-sec" id="ds-overview"><div class="reveal-fade"><h1 class="ds-h1">Design System<span>${esc(S.domain || "")}</span></h1>
-        <p class="ds-lead">The colors, type, space, motion and components behind this site. Everything here is read live from styles.css, so it stays in sync when you change a token.</p>
-        <div class="ds-legend"><div><span class="chip c">Canonical</span>Core system</div><div><span class="chip o">One-off</span>Appears once</div><div><span class="chip e">Experiment</span>For an experiment</div></div></div></section>
-      <section class="ds-sec" id="ds-color"><h2 class="reveal-fade">Color</h2>
-        <div class="reveal"><div class="f-pills" id="dsPills"><div class="f-ind"></div>${["All", ...groups.map(g => g.name)].map((g, i) => `<button class="f-pill ptr ${i ? "" : "active"}" data-g="${g}"><span>${g}</span></button>`).join("")}</div></div>
-        <div class="ds-sw reveal" id="dsSw"></div>
-        ${groups.map(g => `<div class="ds-group reveal"><h3>${g.name} <span class="chip ${g.tag}">${g.tag === "c" ? "Canonical" : "One-off"}</span></h3><p>${g.desc}</p>
-          ${g.items.map(([c, u]) => `<div class="ds-row"><i style="background:${col(c)}"></i><b>${c.startsWith("--") ? c.slice(2) : c}</b><span>${u}</span><code>${col(c).toUpperCase()}</code></div>`).join("")}</div>`).join("")}
-      </section>
-      <section class="ds-sec" id="ds-typography"><h2 class="reveal-fade">Typography</h2><div class="ds-type reveal">
-        ${[["36 / 54 · 500", "font-size:36px;line-height:54px;font-weight:500;color:var(--z700)", "Name"], ["30 / 45 · 500", "font-size:30px;line-height:45px;font-weight:500;color:var(--z600)", "Section heading"], ["24 / 32 · 400", "font-size:24px;line-height:32px;color:var(--z900)", "Project title"], ["18 / 27 · 500", "font-size:18px;font-weight:500;color:var(--z600)", "Navigation"], ["16 / 24 · 400", "font-size:16px;color:var(--z600)", "Body copy"], ["14 / 20 · 400", "font-size:14px;color:var(--z400)", "Captions"], ["12 / 18 · caps", "font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--z400)", "Changelog"]]
-          .map(([c, st, t]) => `<div><code>${c}</code><span style="${st}">${t}</span></div>`).join("")}</div></section>
-      <section class="ds-sec" id="ds-spacing"><h2 class="reveal-fade">Spacing</h2><div class="ds-bars reveal">${[4, 8, 12, 16, 20, 24, 32, 48, 64, 80, 128].map(n => `<div><code>${n}px</code><i style="width:${n * 3}px"></i></div>`).join("")}</div></section>
-      <section class="ds-sec" id="ds-radius"><h2 class="reveal-fade">Borders</h2><div class="ds-tiles reveal">${[["4px", "Photos"], ["8px", "Small"], ["var(--r-art)", "Art, lore"], ["var(--r-quote)", "Quote cards"], ["var(--r-card)", "Cards, windows"], ["999px", "Pills"]].map(([r, l]) => `<div><i style="border-radius:${r}"></i>${l}</div>`).join("")}</div></section>
-      <section class="ds-sec" id="ds-shadows"><h2 class="reveal-fade">Shadows</h2><div class="ds-tiles reveal">${[["0 2px 8px #0000000f", "Soft"], ["var(--shadow-media)", "Media"], ["var(--shadow-glass)", "Glass"], ["0 8px 24px #0000001f", "Elevated"]].map(([s, l]) => `<div><i style="box-shadow:${s};border-color:transparent;border-radius:16px"></i>${l}</div>`).join("")}</div></section>
-      <section class="ds-sec" id="ds-motion"><h2 class="reveal-fade">Motion</h2><p class="reveal-fade" style="color:var(--z400)">Hover a row to play it.</p><div class="ds-motion reveal">
-        ${[["Hover text · 300ms ease-out", ".3s ease-out"], ["Card enter · 450ms", ".45s cubic-bezier(.25,.46,.45,.94)"], ["Tab pill · 300ms ease-out", ".3s cubic-bezier(0,0,.2,1)"], ["Window · 400ms ease-out", ".4s cubic-bezier(0,0,.2,1)"], ["Lightbox · 280ms spring", ".28s cubic-bezier(.16,1,.3,1)"], ["Scroll reveal · 500ms", ".5s ease-out"]]
-          .map(([l, t]) => `<div><span style="color:var(--z600)">${l}</span><div class="track"><span class="dot" style="transition:left ${t}"></span></div></div>`).join("")}</div></section>
-      <section class="ds-sec" id="ds-components"><h2 class="reveal-fade">Components</h2><div class="ds-comp reveal">
-        <a class="btn-p" href="#design-system">View on ${I.arrow}</a>
-        <span class="pill">Label <i>&nbsp;• 2026</i></span>
-        <button class="ic-btn ptr" data-tip="Tooltip">${I.chain}</button>
-        <span class="tab active" style="position:relative;background:rgba(228,228,231,.6);box-shadow:var(--shadow-glass);border:1px solid rgba(255,255,255,.5)"><span>Tab</span></span>
-        <span class="chip c">Chip</span></div></section>
-    </div></div></div>`;
-    const sw = $("#dsSw", view), pills = $("#dsPills", view), ind2 = $(".f-ind", pills);
-    const draw = g => {
-      const list = groups.filter(x => g === "All" || x.name === g).flatMap(x => x.items);
-      sw.innerHTML = list.map(([c, u]) => `<button class="ptr" style="background:${col(c)}" data-tip="${c.startsWith("--") ? c.slice(2) : c} · ${col(c).toUpperCase()}"></button>`).join("");
-      const b = $(`[data-g="${g}"]`, pills);
-      $$(".f-pill", pills).forEach(x => x.classList.toggle("active", x === b));
-      ind2.style.transform = `translate3d(${b.offsetLeft}px,0,0)`; ind2.style.width = b.offsetWidth + "px";
-    };
-    $$(".f-pill", pills).forEach(b => on(b, "click", () => draw(b.dataset.g)));
-    requestAnimationFrame(() => draw("All"));
-    wireSide(side);
-  }
-
-  /* ---------- router ---------- */
-  const TG = () => $("#tag"), BN = () => $("#born");
-  let current = null;
-  function setTagline(route, first) {
-    const html = (S.tagline[route] || []).map((l, i) => `<span${E(`tagline.${route}.${i}`, "Tagline")}>${md(l)}</span>`).join("<br>");
-    const tag = TG(), born = BN();
-    if (first) { tag.innerHTML = html; born.hidden = route !== "art"; return; }
-    tag.classList.add("swap");
-    setTimeout(() => { tag.innerHTML = html; born.hidden = route !== "art"; tag.classList.remove("swap"); }, 200);
-  }
-  function parseHash() {
-    const h = location.hash.slice(1);
-    if (h.startsWith("p-")) { const full = h.endsWith("-full"); return { route: current && current !== "design-system" ? current : "work", proj: full ? h.slice(2, -5) : h.slice(2), full }; }
-    return { route: ["art", "about", "design-system"].includes(h) ? h : "work" };
-  }
-  function routeFromHash() { return parseHash().route; }
-  function applyHash(first) {
-    const st = parseHash();
-    go(st.route, first);
-    if (st.proj) { if (!openProject(st.proj, st.full, st.route)) location.hash = st.route; }
-    else if (pm) closeProject(true);
-  }
-  function go(route, first) {
-    if (route === current) return;
-    const wasDS = current === "design-system";
-    current = route;
-    document.body.classList.toggle("ds-mode", route === "design-system");
-    if (route !== "design-system") { moveInd(route, first || wasDS); setTagline(route, first || wasDS); }
-    cleanup.forEach(f => f()); cleanup = [];
-    closeLB(true);
-    const headerBottom = $(".tabs-wrap").getBoundingClientRect().bottom + scrollY;
-    if (scrollY > headerBottom) window.scrollTo(0, 0);
-    ({ work: renderWork, art: renderArt, about: renderAbout, "design-system": renderDS })[route]();
-    if (route === "design-system") window.scrollTo(0, 0);
-    wireMedia(view); wireReveal(view);
-    document.title = route === "work" ? S.name : route === "design-system" ? `Design System | ${S.name}` : `${route[0].toUpperCase() + route.slice(1)} | ${S.name}`;
-  }
-  document.addEventListener("click", e => {
-    const a = e.target.closest("[data-route]");
-    if (!a || e.metaKey || e.ctrlKey) return;
-    e.preventDefault();
-    let r = a.dataset.route;
-    if (r === "design-system" && current === "design-system") r = "work";
-    if (location.hash !== "#" + r) location.hash = r; else go(r);
-  });
-  window.addEventListener("hashchange", () => applyHash());
-  document.addEventListener("click", e => {
-    const a = e.target.closest("[data-proj]");
-    if (!a || pm || e.metaKey || e.ctrlKey) return;
-    e.preventDefault();
-    const p = S.projects.find(x => x.slug === a.dataset.proj);
-    if (p && p.type === "link") return window.open(p.href, "_blank", "noopener");
-    location.hash = "p-" + a.dataset.proj;
-  });
-  window.addEventListener("resize", () => moveInd(current, true));
-  applyHash(true);
-  window.APP = {
-    get site() { return S; },
-    refresh(next, opts) {
-      if (next) S = next;
-      opts = opts || {};
-      const y = scrollY, r = current, root = document.documentElement;
-      root.classList.add("quiet"); clearTimeout(this._q); this._q = setTimeout(() => root.classList.remove("quiet"), 120);
-      if (opts.slug && pm) pm.slug = opts.slug;
-      if (!opts.modalOnly) {
-        renderShell();
-        current = null;
-        go(r, true);
-        if (r !== "design-system") { moveInd(r, true); }
-        $$("#view .reveal, #view .reveal-fade, #footer .reveal, #footer .reveal-fade").forEach(el => el.classList.add("in"));
-        window.scrollTo(0, y);
-      }
-      if (pm) {
-        const p = S.projects.find(x => x.slug === pm.slug);
-        if (!p || p.type === "link") { closeProject(); }
-        else {
-          const sc = pm.el.querySelector(".pm-scroll"), st = sc ? sc.scrollTop : 0;
-          fill(p);
-          const sc2 = pm.el.querySelector(".pm-scroll"); if (sc2) sc2.scrollTop = st;
-          $$(".reveal,.reveal-fade", pm.el).forEach(el => el.classList.add("in"));
+      var checkUser = function (session) {
+        var em = session && session.user && (session.user.email || "").toLowerCase();
+        var ok = !!em && allow.indexOf(em) >= 0;
+        if (em && !ok) { toast(em + " isn't allowed to edit this site."); sb.auth.signOut(); }
+        if (ok !== ui.canEdit) { ui.canEdit = ok; if (ok) { ui.login = false; if (location.pathname === "/login") history.replaceState({}, "", "/"); loadNotes(); } render(); }
+      };
+      sb.auth.onAuthStateChange(function (_ev, session) { checkUser(session); });
+      sb.auth.getSession().then(function (r) { checkUser(r.data.session); });
+      sb.from(CFG.table).select("data").eq("id", CFG.contentRow).maybeSingle().then(function (r) {
+        if (r.error) { console.warn(r.error); return; }
+        if (r.data && r.data.data && r.data.data.v === 2) {
+          var fresh = JSON.stringify(r.data.data);
+          if (fresh !== JSON.stringify(site) && !ui.editing) { site = r.data.data; try { localStorage.setItem(CACHE, fresh); } catch (e) {} render(); }
         }
-      }
-      document.dispatchEvent(new Event("app:render"));
-    },
-    route: () => current, project: () => pm && pm.slug, el: () => pm && pm.el, md, vlink, media, wireMedia
-  };
-  document.dispatchEvent(new Event("app:ready"));
-  // fonts can shift tab widths: re-measure once loaded
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => moveInd(current, true));
+      });
+      try {
+        var ch = sb.channel("online", { config: { presence: { key: Math.random().toString(36).slice(2) } } });
+        ch.on("presence", { event: "sync" }, function () { var n = Object.keys(ch.presenceState()).length || 1; if (n !== ui.online) { ui.online = n; var o = $(".online"); if (o) o.innerHTML = "<i></i>" + n + " online"; } })
+          .subscribe(function (st) { if (st === "SUBSCRIBED") ch.track({ at: Date.now() }); });
+      } catch (e) { console.warn(e); }
+      loadNotes();
+    }).catch(function (e) { console.warn("Backend unavailable", e); loadNotes(); });
+  }
+
+  parse(); render(); initBackend();
 })();
