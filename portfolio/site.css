@@ -218,3 +218,4 @@ button{font:inherit;color:inherit}
   .blk .bx{right:0;top:-24px}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+.msg a,a.ul{color:#e65f2e;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}

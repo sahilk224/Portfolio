@@ -9,7 +9,7 @@
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   function md(s) {
     return esc(s)
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener" class="ul">$1</a>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|\/[^)\s]*)\)/g, '<a href="$2" target="_blank" rel="noopener" class="ul">$1</a>')
       .replace(/\*\*([^*]+)\*\*/g, '<b style="font-weight:500;color:#32404f">$1</b>')
       .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
   }
@@ -19,6 +19,23 @@
   /* ---------- data ---------- */
   var site = clone(window.SITE_DEFAULTS);
   try { var c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c && c.v === 2) site = c; } catch (e) {}
+  var DEF = window.SITE_DEFAULTS;
+  var OLD_RESUME = "https://lvugfcfcilmsafhjqlol.supabase.co/storage/v1/object/public/resumes/mrn702hp3rhb/Sahil_Resume.pdf";
+  function migrate(s) {
+    if (!s.kbV) { s.kb = clone(DEF.kb); s.kbV = DEF.kbV; s.chatFallback = DEF.chatFallback; delete s.chat; }
+    if (s.cur === "Designing @ Primathon\nin India") s.cur = DEF.cur;
+    if (s.prev === "Visual design @ Avsar, UI/UX @ Primathon,\nand AI, fintech and sci-fi projects.") s.prev = DEF.prev;
+    if (s.jobs && !s.jobs.some(function (j) { return /indegene/i.test(j.org); })) {
+      s.jobs.forEach(function (j) { if (j.y === "Now" && /primathon/i.test(j.org)) j.y = "2024"; });
+      s.jobs.unshift({ y: "Now", org: "Indegene", role: "UI Designer" });
+    }
+    if (s.links) {
+      s.links.forEach(function (l) { if (l[1] === OLD_RESUME) l[1] = "/resume.pdf"; });
+      if (!s.links.some(function (l) { return /instagram/i.test(l[1]); })) s.links.splice(2, 0, ["Instagram", "https://www.instagram.com/sahillll.06/"]);
+    }
+    return s;
+  }
+  site = migrate(site);
   var ui = { page: "work", slug: null, filter: "All", chat: false, msgs: [], sec: 0, editing: false, canEdit: false, sel: null, sheet: null, addAt: null, composing: false, noteErr: "", status: "ok", login: false, online: 1, notes: null, notesErr: false, drag: null, drop: null };
   var hist = [], lastSnap = 0, lastPage = null, store = null, sb = null, saveT = null;
 
@@ -267,12 +284,16 @@
     var body = "";
     if (!ui.msgs.length) {
       body = '<div style="display:flex;flex-direction:column;gap:4px"><h3 class="serif" style="margin:0 0 8px;font-size:18px;line-height:27px">Hey, ask away.</h3>' +
-        site.chat.map(function (c, i) {
-          return ui.editing ? '<div style="padding:8px 0;border-bottom:1px solid rgba(50,64,79,.06)">' + T("chat." + i + ".q", { tag: "p", cls: "ink80", ph: "Question" }) + T("chat." + i + ".a", { tag: "p", cls: "ink55", style: "font-size:14px;margin-top:4px", ph: "Answer" }) + "</div>" :
-            '<button class="sug" data-act="ask" data-i="' + i + '" style="animation-delay:' + (0.08 * i + 0.1).toFixed(2) + 's"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" style="margin-top:4px;flex-shrink:0" aria-hidden="true"><path d="M3 2v5.5h8M8.5 5l2.5 2.5L8.5 10"/></svg>' + esc(c.q) + "</button>";
-        }).join("") + (ui.editing ? '<div class="hints"><button data-act="add-q">+ Question</button>' + (site.chat.length ? '<button data-act="del-q">Remove last</button>' : "") + "</div>" : "") + "</div>";
+        (ui.editing ? site.kb.map(function (c, i) {
+          return '<div class="blk" style="padding:8px 0;border-bottom:1px solid rgba(50,64,79,.06)">' + T("kb." + i + ".q", { tag: "p", cls: "ink80", ph: "Question" }) + T("kb." + i + ".a", { tag: "p", cls: "ink55 pre", style: "font-size:14px;margin-top:4px", ph: "Answer" }) +
+            '<p class="ink40" style="font-size:12px;margin-top:4px">Matches: ' + T("kb." + i + ".k", { ph: "words people might type, comma separated" }) + "</p>" +
+            '<div class="hints" style="margin-top:6px">' + B("kb-sug", c.s ? "Suggested ✓" : "Show as suggestion", ' data-i="' + i + '"') + B("kb-del", "Delete", ' data-i="' + i + '"') + "</div></div>";
+        }).join("") + '<div class="hints"><button data-act="add-q">+ Answer</button></div>' + '<div style="padding-top:8px"><p class="ink40" style="font-size:12px">When nothing matches:</p>' + T("chatFallback", { tag: "p", cls: "ink55", style: "font-size:14px" }) + "</div>" :
+        site.kb.map(function (c, i) { return c.s ? i : -1; }).filter(function (i) { return i >= 0; }).map(function (i, n) {
+          return '<button class="sug" data-act="ask" data-i="' + i + '" style="animation-delay:' + (0.08 * n + 0.1).toFixed(2) + 's"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" style="margin-top:4px;flex-shrink:0" aria-hidden="true"><path d="M3 2v5.5h8M8.5 5l2.5 2.5L8.5 10"/></svg>' + esc(site.kb[i].q) + "</button>";
+        }).join("")) + "</div>";
     }
-    body += ui.msgs.map(function (m) { return '<div class="msg' + (m.me ? " me" : "") + '">' + m.words.map(function (w) { return '<span class="sw">' + esc(w) + " </span>"; }).join("") + "</div>"; }).join("");
+    body += ui.msgs.map(function (m) { return '<div class="msg pre' + (m.me ? " me" : "") + '">' + (m.done ? md(m.text) : m.words.map(function (w) { return '<span class="sw">' + esc(w) + " </span>"; }).join("")) + "</div>"; }).join("");
     return '<aside class="panel chatp' + (ui.chat ? " open" : "") + '" aria-label="SahiLLM chat" ' + (ui.chat ? "" : "inert") + '><div class="ph-head"><span class="ink80" style="font-weight:500">SahiLLM</span><div style="display:flex;gap:4px">' +
       '<button class="ibtn" data-act="chat-reset" aria-label="Reset chat"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2v3h3"/></svg></button>' +
       '<button class="ibtn" data-act="chat" aria-label="Close AI chat" style="color:#e65f2e">' + xIcon + '</button></div></div><div class="chat-body">' + body + "</div>" +
@@ -382,23 +403,36 @@
   var chatTimer = null;
   function ask(q, a) {
     clearInterval(chatTimer);
-    var words = a.split(" ");
-    ui.msgs.push({ me: true, words: q.split(" ") }, { me: false, words: [] });
+    var words = a.replace(/\*\*/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").split(" ");
+    ui.msgs.forEach(function (m) { if (!m.me) { m.done = true; } });
+    ui.msgs.push({ me: true, words: [], text: q, done: true }, { me: false, words: [], text: a, done: false });
     ui.chat = true; ui.sheet = null; render();
     var i = 0;
     chatTimer = setInterval(function () {
       i++; ui.msgs[ui.msgs.length - 1].words = words.slice(0, i);
       var last = $$(".msg").pop(); if (last) { var s = document.createElement("span"); s.className = "sw"; s.textContent = words[i - 1] + " "; last.appendChild(s); var cb = $(".chat-body"); if (cb) cb.scrollTop = cb.scrollHeight; }
-      if (i >= words.length) clearInterval(chatTimer);
-    }, 50);
+      if (i >= words.length) {
+        clearInterval(chatTimer); ui.msgs[ui.msgs.length - 1].done = true;
+        var lm = $$(".msg").pop(); if (lm) lm.innerHTML = md(a);
+      }
+    }, 40);
   }
+  function norm(t) { return " " + String(t).toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9.\u00c0-\u024f\s-]/g, " ").replace(/\s+/g, " ").trim() + " "; }
   function answerFor(q) {
-    var t = q.toLowerCase(), best = null, score = 0;
-    site.chat.forEach(function (c) {
-      var s = 0; c.q.toLowerCase().split(/\W+/).forEach(function (w) { if (w.length > 3 && t.indexOf(w) >= 0) s++; });
-      if (s > score) { score = s; best = c; }
+    var t = norm(q), toks = t.trim().split(" "), best = -1, score = 0, raw = 0;
+    site.kb.forEach(function (c, i) {
+      var sc = 0;
+      String(c.k || "").split(",").forEach(function (raw) {
+        var k = raw.trim().toLowerCase().replace(/[’']/g, ""); if (!k) return;
+        if (k.indexOf(" ") >= 0) { if (t.indexOf(" " + k + " ") >= 0 || t.indexOf(" " + k) >= 0) sc += 3; return; }
+        if (toks.indexOf(k) >= 0) { sc += k.length > 3 ? 2 : 1.5; return; }
+        if (k.length >= 6) toks.forEach(function (w) { if (w.length >= 4 && (w.indexOf(k.slice(0, -1)) === 0 || (w.length >= 6 && k.indexOf(w) === 0))) sc += 1; });
+      });
+      norm(c.q).trim().split(" ").forEach(function (w) { if (w.length > 4 && toks.indexOf(w) >= 0) sc += 0.5; });
+      var adj = /^(hi!|thanks!)$/i.test(c.q) ? sc * 0.4 : sc;
+      if (adj > score) { score = adj; best = i; raw = sc; }
     });
-    return best && score > 0 ? best.a : site.chatFallback;
+    return best >= 0 && raw >= 1 ? site.kb[best].a : site.chatFallback;
   }
 
   /* ---------- events ---------- */
@@ -431,8 +465,8 @@
     switch (name) {
       case "chat": ui.chat = !ui.chat; ui.sheet = null; render(); if (ui.chat) setTimeout(function () { var q = $("#chat-q"); if (q && window.innerWidth > 900) q.focus(); }, 350); break;
       case "chat-reset": clearInterval(chatTimer); ui.msgs = []; render(); break;
-      case "ask": ask(site.chat[i].q, site.chat[i].a); break;
-      case "ask-go": var q = (window.getSelection() + "").trim().slice(0, 80); hideAsk(); window.getSelection().removeAllRanges(); ask("Tell me more about “" + q + "”", answerFor(q) === site.chatFallback ? "That line is about how Sahil works: end to end, from research to shipped UI, making complex products feel obvious. Ask about a project for the details." : answerFor(q)); break;
+      case "ask": ask(site.kb[i].q, site.kb[i].a); break;
+      case "ask-go": var q = (window.getSelection() + "").trim().slice(0, 80); hideAsk(); window.getSelection().removeAllRanges(); ask("Tell me more about “" + q + "”", answerFor(q) === site.chatFallback ? "That line is about how I work: end to end, from research to shipped UI, making complex products feel obvious. Ask me about a project for the details!" : answerFor(q)); break;
       case "filter": ui.filter = el.getAttribute("data-v"); render(); break;
       case "note-new": ui.composing = true; ui.noteErr = ""; render(); setTimeout(function () { var x = $("#nt"); if (x) x.focus(); }, 30); break;
       case "note-cancel": ui.composing = false; ui.noteErr = ""; render(); break;
@@ -472,8 +506,9 @@
       case "del-bio": change(function (s) { s.bio.pop(); }); break;
       case "add-job": change(function (s) { s.jobs.push({ y: "Year", org: "Company", role: "Role" }); }); break;
       case "del-job": change(function (s) { s.jobs.splice(i, 1); }); break;
-      case "add-q": change(function (s) { s.chat.push({ q: "A new question?", a: "The answer." }); }); break;
-      case "del-q": change(function (s) { s.chat.pop(); }); break;
+      case "add-q": change(function (s) { s.kb.push({ q: "A new question?", a: "The answer.", k: "", s: false }); }); break;
+      case "kb-del": change(function (s) { s.kb.splice(i, 1); }); break;
+      case "kb-sug": change(function (s) { s.kb[i].s = !s.kb[i].s; }); break;
     }
   }
   document.addEventListener("focusout", function (e) {
@@ -618,7 +653,8 @@
         if (r.error) { console.warn(r.error); return; }
         if (r.data && r.data.data && r.data.data.v === 2) {
           var fresh = JSON.stringify(r.data.data);
-          if (fresh !== JSON.stringify(site) && !ui.editing) { site = r.data.data; try { localStorage.setItem(CACHE, fresh); } catch (e) {} render(); }
+          var remote = migrate(r.data.data); fresh = JSON.stringify(remote);
+          if (fresh !== JSON.stringify(site) && !ui.editing) { site = remote; try { localStorage.setItem(CACHE, fresh); } catch (e) {} render(); }
         }
       });
       try {
