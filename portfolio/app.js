@@ -293,6 +293,26 @@
     lastPage = ui.page + (ui.slug || "");
     document.title = isCase && pi >= 0 ? site.projects[pi].title + " | Mohammad Sahil" : ui.page === "work" ? "Mohammad Sahil | Product Designer" : ui.page.charAt(0).toUpperCase() + ui.page.slice(1) + " | Mohammad Sahil";
     var cb = $(".chat-body"); if (cb) cb.scrollTop = cb.scrollHeight;
+    showDims();
+  }
+
+  /* image slot size labels (edit mode) */
+  var dimRO = window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { setDim(e.target); }); }) : null;
+  function setDim(el) {
+    var d = el.querySelector(":scope > .dim"); if (!d) return;
+    var r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    var full = el.id === "case-hero" ? 943 : el.closest(".splitrow") ? 422 : el.classList.contains("media") ? 703 : el.classList.contains("tile") ? 463 : 224;
+    var w = full, h = Math.round(full * r.height / r.width);
+    d.innerHTML = w + " × " + h + ' px<span class="dim-x"> · upload ' + w * 2 + " × " + h * 2 + "</span>";
+  }
+  function showDims() {
+    if (dimRO) dimRO.disconnect();
+    if (!ui.editing) return;
+    $$("#main .tile, #case-hero, #main .media, #main .ph").forEach(function (el) {
+      if (!el.querySelector(":scope > .dim")) { var d = document.createElement("span"); d.className = "dim"; d.setAttribute("aria-hidden", "true"); el.appendChild(d); }
+      setDim(el); if (dimRO) dimRO.observe(el);
+    });
   }
 
   function chatPanel() {
@@ -323,7 +343,7 @@
       inner = '<div class="sb"><div class="tile" style="aspect-ratio:463/291">' + (p.img ? mediaEl(p.img, "Thumbnail") : "") + '<button data-act="replace" data-path="projects.' + i + '.img" style="position:relative;background:#fff;border:1px solid rgba(50,64,79,.12);font-size:13px;padding:5px 10px">' + (p.img ? "Replace thumbnail" : "Upload thumbnail") + "</button></div>" +
         '<div><label for="sp-t">Title</label><input id="sp-t" type="text" data-field="projects.' + i + '.title" value="' + esc(p.title) + '"></div>' +
         '<div><label for="sp-m">Meta</label><input id="sp-m" type="text" data-field="projects.' + i + '.meta" value="' + esc(p.meta) + '" placeholder="Shipped 2026"></div>' +
-        "<div><label>Tile shape</label>" + seg("ratio", [["Landscape", "463/291"], ["Tall", "463/395"], ["Square", "1/1"]]) + "</div>" +
+        "<div><label>Tile shape</label>" + seg("ratio", [["Landscape", "463/291"], ["Tall", "463/395"], ["Square", "1/1"]]) + (function () { var rr = String(p.ratio || "463/291").split("/"), hh = Math.round(463 * (+rr[1] || 1) / (+rr[0] || 1)); return '<p class="ink40" style="font-size:12px;margin-top:6px;font-family:\'DM Mono\',monospace">Shows at 463 × ' + hh + " px · upload " + 926 + " × " + hh * 2 + " px</p>"; })() + "</div>" +
         "<div><label>When clicked</label>" + seg("opens", [["Case study", "case"], ["Link", "link"], ["Coming soon", "soon"]]) + "</div>" +
         (p.opens === "link" ? '<div><label for="sp-l">Link</label><input id="sp-l" type="text" data-field="projects.' + i + '.link" value="' + esc(p.link || "") + '" placeholder="https://"></div>' : "") +
         '<div style="display:flex;justify-content:space-between;align-items:center"><span class="ink80" style="font-size:14px">Show on site</span><button class="tog' + (p.hide ? "" : " on") + '" data-act="sheet-hide" aria-label="Show on site" aria-pressed="' + !p.hide + '"><i></i></button></div></div>' +

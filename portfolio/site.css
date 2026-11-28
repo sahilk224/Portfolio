@@ -221,3 +221,6 @@ button{font:inherit;color:inherit}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
 .msg a,a.ul{color:#e65f2e;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
+.dim{position:absolute;left:8px;bottom:8px;z-index:4;font-family:'DM Mono',ui-monospace,monospace;font-size:11px;line-height:16px;letter-spacing:.02em;background:rgba(50,64,79,.78);color:#fff;padding:1px 6px;pointer-events:none;white-space:nowrap;text-transform:none}
+.dim-x{opacity:.7}
+@media (max-width:900px){.dim-x{display:none}}
