@@ -10,7 +10,9 @@
   function md(s) {
     return esc(s)
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|\/[^)\s]*)\)/g, function (_, t, u) { return /^\/work\//.test(u) ? '<a href="' + u + '" data-nav="' + u + '" class="ul">' + t + "</a>" : '<a href="' + u + '" target="_blank" rel="noopener" class="ul">' + t + "</a>"; })
-      .replace(/\*\*([^*]+)\*\*/g, '<b style="font-weight:500;color:#32404f">$1</b>')
+      .replace(/\{sz=(\d{2})\}/g, '<span data-sz="$1" style="font-size:$1px;line-height:1.3">').replace(/\{\/sz\}/g, "</span>")
+      .replace(/\{b\}/g, "<b>").replace(/\{\/b\}/g, "</b>").replace(/\{i\}/g, "<i>").replace(/\{\/i\}/g, "</i>")
+      .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
       .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
   }
   function getP(o, path) { return path.split(".").reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
@@ -76,9 +78,9 @@
   function T(path, opts) {
     opts = opts || {};
     var v = getP(site, path); v = v == null ? "" : v;
-    var attrs = ' data-path="' + path + '" data-ph="' + esc(opts.ph || "Type here") + '"' + (ui.editing ? ' contenteditable="plaintext-only" spellcheck="true"' : "");
+    var attrs = ' data-path="' + path + '" data-ph="' + esc(opts.ph || "Type here") + '"' + (ui.editing ? ' contenteditable="true" spellcheck="true"' : "");
     var tag = opts.tag || "span";
-    var inner = ui.editing ? esc(v) : (opts.md ? md(v) : esc(v));
+    var inner = md(v);
     return "<" + tag + attrs + (opts.cls ? ' class="' + opts.cls + '"' : "") + (opts.style ? ' style="' + opts.style + '"' : "") + ">" + inner + "</" + tag + ">";
   }
   function isVideo(u) { return /\.(mp4|webm|mov)(\?|$)/i.test(u || "") || /^data:video/.test(u || ""); }
@@ -220,7 +222,7 @@
       if (ui.editing) {
         var open = ui.addAt === si;
         h += '<div class="addline' + (open ? " open" : "") + '" data-stop="1"><button class="addchip" data-act="add-open" data-i="' + si + '">+ Add</button>' + (open ? '<div class="addmenu">' +
-          [["sub", "Text", "Heading + paragraph"], ["p", "Paragraph", "Body text"], ["feat", "Three columns", "Short points"], ["media", "Image", "Full width"], ["split", "Image rows", "Image + text"], ["quote", "Quote", "Large statement"], ["section", "New section", "Below this one"]].map(function (o) {
+          [["sub", "Text", "Heading + paragraph"], ["p", "Paragraph", "Body text"], ["feat", "Three columns", "Short points"], ["media", "Image", "Full width"], ["split", "Image rows", "Image + text"], ["table", "Table", "Rows + columns"], ["quote", "Quote", "Large statement"], ["section", "New section", "Below this one"]].map(function (o) {
             return '<button data-act="add-block" data-k="' + o[0] + '" data-p="' + sp + '" data-i="' + si + '"><span>' + o[1] + '</span><span class="ink40">' + o[2] + "</span></button>";
           }).join("") + '<button class="dz" data-act="del-section" data-i="' + si + '">Delete section</button></div>' : "") + "</div>";
       }
@@ -241,8 +243,16 @@
       case "list":
         return '<div class="list">' + b.items.map(function (it, ii) { return "<div>" + T(bp + ".items." + ii + ".0", { cls: "ink55" }) + T(bp + ".items." + ii + ".1", { cls: "ink80" }) + "</div>"; }).join("") + "</div>";
       case "table":
-        return '<div class="tblw"><table class="tbl"><thead><tr>' + b.head.map(function (x, i) { return "<th>" + T(bp + ".head." + i) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-          b.rows.map(function (r, ri) { return "<tr>" + r.map(function (x, ci) { return "<td>" + T(bp + ".rows." + ri + "." + ci) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
+        var tm = ui.tmenu && ui.tmenu.p === bp ? ui.tmenu : null;
+        var menu = function (kind, i) {
+          if (!tm || tm.kind !== kind || tm.i !== i) return "";
+          var o = kind === "row" ? [["row-above", "Insert row above"], ["row-below", "Insert row below"], ["row-del", "Delete row"]] : [["col-left", "Insert column left"], ["col-right", "Insert column right"], ["col-del", "Delete column"]];
+          return '<div class="tmenu" data-stop="1">' + o.map(function (x) { return '<button data-act="tbl" data-op="' + x[0] + '" data-p="' + bp + '" data-i="' + i + '"' + (/del$/.test(x[0]) ? ' class="dz"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>";
+        };
+        var hnd = function (kind, i) { return ui.editing ? '<button class="thnd thnd-' + kind + '" data-act="tmenu" data-k="' + kind + '" data-p="' + bp + '" data-i="' + i + '" aria-label="' + (kind === "row" ? "Row" : "Column") + ' options">⋯</button>' + menu(kind, i) : ""; };
+        return '<div class="tblw' + (ui.editing ? " tedit" : "") + '"><table class="tbl"><thead><tr>' + b.head.map(function (x, i) { return "<th>" + hnd("col", i) + T(bp + ".head." + i, { ph: "Header" }) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+          b.rows.map(function (r, ri) { return "<tr>" + r.map(function (x, ci) { return "<td>" + (ci === 0 ? hnd("row", ri) : "") + T(bp + ".rows." + ri + "." + ci, { ph: " " }) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
+          (ui.editing ? '<div class="hints" style="margin-top:8px">' + B("tbl", "+ Row", ' data-op="row-end" data-p="' + bp + '"') + B("tbl", "+ Column", ' data-op="col-end" data-p="' + bp + '"') + "</div>" : "");
       case "media":
         return '<div class="media' + (sel ? " selected" : "") + '" data-sel="' + key + '" style="aspect-ratio:' + esc(b.ratio || "16/9") + '">' + mediaEl(b.img, b.cap || "Image", b.crop ? { c: b.crop, iw: b.iw, ih: b.ih } : null) +
           (b.cap || ui.editing ? '<span class="mono">' + (ui.editing ? T(bp + ".cap", { ph: "Label" }) : esc(b.cap)) + "</span>" : "") +
@@ -384,7 +394,8 @@
     feat: function () { return { t: "feat", items: [["Title", "A short line."], ["Title", "A short line."], ["Title", "A short line."]] }; },
     media: function () { return { t: "media", img: "", cap: "", ratio: "703/395" }; },
     split: function () { return { t: "split", rows: [{ img: "", ratio: "422/236", h: "Title", d: "A short line." }, { img: "", ratio: "422/236", h: "Title", d: "A short line." }] }; },
-    quote: function () { return { t: "quote", text: "A big idea in one sentence." }; }
+    quote: function () { return { t: "quote", text: "A big idea in one sentence." }; },
+    table: function () { return { t: "table", head: ["Column 1", "Column 2", "Column 3"], rows: [["", "", ""], ["", "", ""]] }; }
   };
   var pickPath = null;
   $("#filepick").addEventListener("change", function (e) {
@@ -409,6 +420,95 @@
     if (!w || !h) { toast("Add an image first."); return; }
     change(function (s) { getP(s, path).ratio = w + "/" + h; });
   }
+
+  /* ---------- rich text: serialize + style bar ---------- */
+  function serialize(root) {
+    var out = "";
+    root.childNodes.forEach(function (n) {
+      if (n.nodeType === 3) { out += n.data; return; }
+      if (n.nodeType !== 1) return;
+      var t = n.tagName;
+      if (t === "BR") { out += "\n"; return; }
+      if (n.classList && (n.classList.contains("dim") || n.classList.contains("thnd") || n.classList.contains("tmenu"))) return;
+      var inner = serialize(n);
+      if (t === "DIV" || t === "P") { out += (out && !/\n$/.test(out) ? "\n" : "") + inner; return; }
+      if (!inner) return;
+      var st = n.style || {}, fw = parseInt(st.fontWeight, 10);
+      if (t === "A" && n.getAttribute("href")) inner = "[" + inner.replace(/[\[\]]/g, "") + "](" + n.getAttribute("href") + ")";
+      if (n.getAttribute("data-sz")) inner = "{sz=" + n.getAttribute("data-sz") + "}" + inner + "{/sz}";
+      else if (t === "SPAN" && st.fontSize && /px$/.test(st.fontSize)) inner = "{sz=" + Math.round(parseFloat(st.fontSize)) + "}" + inner + "{/sz}";
+      if (t === "I" || t === "EM" || st.fontStyle === "italic") inner = "{i}" + inner + "{/i}";
+      if (t === "B" || t === "STRONG" || fw >= 500 || st.fontWeight === "bold") inner = "{b}" + inner + "{/b}";
+      out += inner;
+    });
+    return out.replace(/\{b\}\{\/b\}|\{i\}\{\/i\}/g, "").replace(/\{\/b\}\{b\}/g, "").replace(/\{\/i\}\{i\}/g, "");
+  }
+  var SIZES = [13, 15, 18, 22, 28, 36, 48, 64];
+  var fbar = document.createElement("div");
+  fbar.id = "fmtbar"; fbar.setAttribute("role", "toolbar"); fbar.setAttribute("aria-label", "Text style");
+  fbar.innerHTML = '<button data-f="bold" aria-label="Bold" style="font-weight:600">B</button><button data-f="italic" aria-label="Italic" style="font-style:italic;font-family:\'Libre Baskerville\',serif">I</button><span class="fsp"></span>' +
+    '<button data-f="smaller" aria-label="Smaller text">A−</button><span class="fsz">15 px</span><button data-f="larger" aria-label="Larger text">A+</button><span class="fsp"></span><button data-f="normal">Normal</button>';
+  document.body.appendChild(fbar);
+  function selHost() {
+    var s = window.getSelection(); if (!s || !s.rangeCount || s.isCollapsed) return null;
+    var n = s.anchorNode; n = n && (n.nodeType === 3 ? n.parentElement : n);
+    var h = n && n.closest && n.closest("[data-path][contenteditable=true]");
+    return h && h.contains(s.focusNode) ? h : null;
+  }
+  function curSize() {
+    var s = window.getSelection(), n = s.anchorNode; n = n && (n.nodeType === 3 ? n.parentElement : n);
+    return n ? Math.round(parseFloat(getComputedStyle(n).fontSize)) : 15;
+  }
+  function placeBar() {
+    var h = ui.editing && selHost();
+    if (!h) { fbar.className = ""; return; }
+    var r = window.getSelection().getRangeAt(0).getBoundingClientRect();
+    fbar.className = "on";
+    var w = fbar.offsetWidth || 260;
+    fbar.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+    fbar.style.top = Math.max(8, r.top - 44) + "px";
+    fbar.querySelector(".fsz").textContent = curSize() + " px";
+    try { fbar.querySelector('[data-f="bold"]').classList.toggle("on", document.queryCommandState("bold")); fbar.querySelector('[data-f="italic"]').classList.toggle("on", document.queryCommandState("italic")); } catch (x) {}
+  }
+  document.addEventListener("selectionchange", function () { if (ui.editing) requestAnimationFrame(placeBar); else if (fbar.className) fbar.className = ""; });
+  window.addEventListener("scroll", function () { if (fbar.className) placeBar(); }, { passive: true });
+  fbar.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  fbar.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-f]"); if (!b) return;
+    var host = selHost(); if (!host) return;
+    var f = b.getAttribute("data-f"), sel = window.getSelection();
+    try { document.execCommand("styleWithCSS", false, false); } catch (x) {}
+    if (f === "bold" || f === "italic") document.execCommand(f);
+    else if (f === "normal") {
+      var r0 = sel.getRangeAt(0);
+      var hit = $$("[data-sz]", host).filter(function (sp) { return r0.intersectsNode(sp); });
+      document.execCommand("removeFormat");
+      hit.forEach(function (sp) { if (!sp.parentNode) return; while (sp.firstChild) sp.parentNode.insertBefore(sp.firstChild, sp); sp.remove(); });
+      host.normalize();
+    } else {
+      var now = curSize(), next = now, k;
+      if (f === "larger") { for (k = 0; k < SIZES.length; k++) if (SIZES[k] > now) { next = SIZES[k]; break; } }
+      else { for (k = SIZES.length - 1; k >= 0; k--) if (SIZES[k] < now) { next = SIZES[k]; break; } }
+      var r = sel.getRangeAt(0), anc = r.commonAncestorContainer;
+      anc = anc.nodeType === 3 ? anc.parentElement : anc;
+      var own = anc.closest && anc.closest("[data-sz]");
+      if (own && host.contains(own) && r.toString().trim() === own.textContent.trim()) {
+        own.setAttribute("data-sz", next); own.style.fontSize = next + "px";
+        $$("[data-sz]", own).forEach(function (sp) { while (sp.firstChild) sp.parentNode.insertBefore(sp.firstChild, sp); sp.remove(); });
+        next = now;
+      }
+      if (next !== now) {
+        var frag = r.extractContents();
+        Array.prototype.slice.call(frag.querySelectorAll("[data-sz]")).forEach(function (sp) { while (sp.firstChild) sp.parentNode.insertBefore(sp.firstChild, sp); sp.remove(); });
+        var span = document.createElement("span"); span.setAttribute("data-sz", next); span.style.fontSize = next + "px"; span.style.lineHeight = "1.3";
+        span.appendChild(frag); r.insertNode(span);
+        $$("[data-sz]", host).forEach(function (sp) { if (!sp.textContent) sp.remove(); });
+        sel.removeAllRanges(); var nr = document.createRange(); nr.selectNodeContents(span); sel.addRange(nr);
+      }
+    }
+    host.setAttribute("data-dirty", "1"); setStatus("busy");
+    placeBar();
+  });
 
   /* ---------- notes ---------- */
   var SAMPLE = [{ id: null, text: "Leave a note for Sahil, it shows up here for every visitor.", name: "Sahil", created_at: new Date().toISOString() }];
@@ -492,7 +592,7 @@
       if (t.closest("[data-stop]")) return;
       var selEl = t.closest("[data-sel]");
       if (selEl && !t.closest("[contenteditable]")) { var k = selEl.getAttribute("data-sel"); if (ui.sel !== k) { ui.sel = k; ui.addAt = null; render(); } return; }
-      if (!selEl && (ui.sel || ui.addAt != null)) { ui.sel = null; ui.addAt = null; render(); }
+      if (!selEl && (ui.sel || ui.addAt != null || ui.tmenu)) { ui.sel = null; ui.addAt = null; ui.tmenu = null; render(); }
     }
   });
   function act(name, el, e) {
@@ -512,7 +612,7 @@
       case "login-go": signIn(); break;
       case "sign-out": if (store) store.signOut().then(function () { ui.canEdit = false; ui.editing = false; render(); toast("Signed out"); }); break;
       case "edit-on": ui.editing = true; hideAsk(); render(); break;
-      case "edit-off": if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); ui.editing = false; ui.sel = null; ui.sheet = null; ui.addAt = null; render(); break;
+      case "edit-off": fbar.className = ""; ui.tmenu = null; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); ui.editing = false; ui.sel = null; ui.sheet = null; ui.addAt = null; render(); break;
       case "undo": if (!hist.length) return; site = JSON.parse(hist.pop()); persist(); render(); break;
       case "replace": pickPath = el.getAttribute("data-path"); $("#filepick").click(); break;
       case "fit": fitMedia(p); break;
@@ -530,6 +630,21 @@
         break;
       case "del-section": var secs = "projects." + projIndex(ui.slug) + ".case.sections"; ui.addAt = null; change(function (s) { getP(s, secs).splice(i, 1); }); toast("Section deleted. Undo brings it back."); break;
       case "del-block": var parts = p.split("."), bi = +parts.pop(), arr = parts.join("."); ui.sel = null; change(function (s) { getP(s, arr).splice(bi, 1); }); break;
+      case "tmenu": var tk = el.getAttribute("data-k"); ui.tmenu = ui.tmenu && ui.tmenu.p === p && ui.tmenu.kind === tk && ui.tmenu.i === i ? null : { p: p, kind: tk, i: i }; render(); break;
+      case "tbl": var op = el.getAttribute("data-op"); ui.tmenu = null;
+        change(function (s) {
+          var tb = getP(s, p), nc = tb.head.length, blank = function () { var r = []; for (var x = 0; x < nc; x++) r.push(""); return r; };
+          if (op === "row-end") tb.rows.push(blank());
+          if (op === "row-above") tb.rows.splice(i, 0, blank());
+          if (op === "row-below") tb.rows.splice(i + 1, 0, blank());
+          if (op === "row-del") { if (tb.rows.length > 1) tb.rows.splice(i, 1); else toast("A table needs at least one row."); }
+          var addCol = function (at) { tb.head.splice(at, 0, "Column"); tb.rows.forEach(function (r) { r.splice(at, 0, ""); }); };
+          if (op === "col-end") addCol(nc);
+          if (op === "col-left") addCol(i);
+          if (op === "col-right") addCol(i + 1);
+          if (op === "col-del") { if (nc > 1) { tb.head.splice(i, 1); tb.rows.forEach(function (r) { r.splice(i, 1); }); } else toast("A table needs at least one column."); }
+        });
+        break;
       case "add-row": change(function (s) { getP(s, p).rows.push({ img: "", ratio: "422/236", h: "Title", d: "A short line." }); }); break;
       case "sec-h2": change(function (s) { getP(s, p).h2 = "New heading"; }); break;
       case "sec-lede": change(function (s) { getP(s, p).lede = "A short intro to this section."; }); break;
@@ -551,7 +666,9 @@
     if (!ui.editing || !el.getAttribute) return;
     var path = el.getAttribute("data-path");
     if (path && el.isContentEditable) {
-      var v = el.innerText.replace(/\n+$/, "").replace(/ /g, " ");
+      if (!el.hasAttribute("data-dirty")) return;
+      el.removeAttribute("data-dirty");
+      var v = serialize(el).replace(/\n+$/, "").replace(/\u00a0/g, " ");
       if (getP(site, path) !== v) {
         change(function (s) { setP(s, path, v); }, { quiet: true });
         if (/^(projects\.\d+\.title|links\.\d+\.0)$/.test(path) || /\.(h2|lede|label)$/.test(path)) setTimeout(function () { if (!document.activeElement || !document.activeElement.isContentEditable) render(); }, 0);
@@ -561,13 +678,20 @@
   document.addEventListener("input", function (e) {
     var f = e.target.getAttribute && e.target.getAttribute("data-field");
     if (f) { var v = e.target.value; change(function (s) { setP(s, f, v); }, { throttle: true, quiet: true }); if (/projects\.\d+\.(title|meta)/.test(f)) { var m = f.match(/projects\.(\d+)\.(title|meta)/); var cap = $('[data-path="' + f + '"]'); if (cap) cap.textContent = v; } return; }
-    if (ui.editing && e.target.isContentEditable) setStatus("busy");
+    if (ui.editing && e.target.isContentEditable) { var host = e.target.closest("[data-path]"); if (host) host.setAttribute("data-dirty", "1"); setStatus("busy"); }
   });
   document.addEventListener("keydown", function (e) {
     if (!ui.editing) return;
     var el = e.target;
-    if (el.isContentEditable && e.key === "Enter" && !e.shiftKey && /^(H1|H2|H3|SPAN)$/.test(el.tagName)) { e.preventDefault(); el.blur(); }
+    if (el.isContentEditable && e.key === "Enter" && !e.shiftKey && (/^(H1|H2|H3)$/.test(el.tagName) || (el.tagName === "SPAN" && el.hasAttribute("data-path")))) { e.preventDefault(); el.blur(); }
     if (el.isContentEditable && e.key === "Escape") el.blur();
+    var cell = el.closest && el.closest("td,th");
+    if (cell && el.isContentEditable && e.key === "Tab") {
+      e.preventDefault();
+      var all = $$("[data-path]", cell.closest("table")), at = all.indexOf(el.closest("[data-path]"));
+      var nx = all[at + (e.shiftKey ? -1 : 1)];
+      if (nx) { nx.focus(); var rg = document.createRange(); rg.selectNodeContents(nx); rg.collapse(false); var sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(rg); }
+    }
   });
   document.addEventListener("submit", function (e) {
     if (e.target.getAttribute("data-form") === "chat") {

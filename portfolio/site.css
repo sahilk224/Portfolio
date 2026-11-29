@@ -224,3 +224,32 @@ button{font:inherit;color:inherit}
 .dim{position:absolute;left:8px;bottom:8px;z-index:4;font-family:'DM Mono',ui-monospace,monospace;font-size:11px;line-height:16px;letter-spacing:.02em;background:rgba(50,64,79,.78);color:#fff;padding:1px 6px;pointer-events:none;white-space:nowrap;text-transform:none}
 .dim-x{opacity:.7}
 @media (max-width:900px){.dim-x{display:none}}
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}
+.tbl th{text-align:left;font-weight:400;color:rgba(50,64,79,.55);padding:10px 14px;border-bottom:1px solid rgba(50,64,79,.18);position:relative;vertical-align:bottom}
+.tbl td{padding:12px 14px;border-bottom:1px solid rgba(50,64,79,.07);vertical-align:top;color:rgba(50,64,79,.8);position:relative}
+.tbl td:first-child{font-weight:500;color:#32404f}
+.tbl tbody tr:nth-child(even) td{background:rgba(50,64,79,.03)}
+.tbl th:first-child,.tbl td:first-child{padding-left:12px}
+.tblw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tblw.tedit{overflow:visible}
+.tedit .tbl td [data-path],.tedit .tbl th [data-path]{display:block;min-height:20px}
+.thnd{position:absolute;border:0;background:#fff;color:rgba(50,64,79,.55);font-size:12px;line-height:14px;padding:0 4px;border:1px solid rgba(50,64,79,.12);opacity:0;transition:opacity .15s,color .15s;z-index:3}
+.thnd:hover{color:#e65f2e}
+.thnd-col{top:-10px;left:50%;transform:translateX(-50%)}
+.thnd-row{left:-26px;top:12px}
+.tbl th:hover .thnd,.tbl tr:hover .thnd-row,.thnd:focus{opacity:1}
+.tmenu{position:absolute;top:18px;left:0;background:#fff;border:1px solid rgba(50,64,79,.12);box-shadow:0 8px 28px rgba(50,64,79,.1);padding:4px;z-index:25;min-width:180px;font-weight:400;animation:sug .16s ease-out both}
+.tmenu button{display:block;width:100%;text-align:left;border:0;background:transparent;font-size:13px;padding:6px 10px;color:#32404f}
+.tmenu button:hover{background:rgba(50,64,79,.05)}
+.tmenu .dz{color:#b3361a}
+/* text style bar */
+#fmtbar{position:fixed;z-index:90;display:none;align-items:center;gap:2px;background:#fff;border:1px solid rgba(50,64,79,.14);box-shadow:0 8px 28px rgba(50,64,79,.14);padding:3px;font-family:Inter,Arial,sans-serif}
+#fmtbar.on{display:flex;animation:sug .14s ease-out both}
+#fmtbar button{border:0;background:transparent;min-width:28px;height:26px;padding:0 8px;font-size:13px;color:#32404f;transition:background-color .15s,color .15s}
+#fmtbar button:hover{color:#e65f2e}
+#fmtbar button.on{background:#32404f;color:#fff}
+#fmtbar .fsp{width:1px;height:16px;background:rgba(50,64,79,.12);margin:0 2px}
+#fmtbar .fsz{min-width:44px;text-align:center;font-family:'DM Mono',ui-monospace,monospace;font-size:11px;color:rgba(50,64,79,.55)}
+b,strong{font-weight:600}
+.serif b{font-weight:700}
