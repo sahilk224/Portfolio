@@ -53,6 +53,11 @@
       });
       s.layersV = 1;
     }
+    if (!s.bachV) {
+      var bp0 = (s.projects || []).filter(function (x) { return x.slug === "bachatt"; })[0], bd = (DEF.projects || []).filter(function (x) { return x.slug === "bachatt"; })[0];
+      if (bp0 && bd && bp0.case && bp0.case.sections.map(function (x) { return x.label; }).join("|") === "Overview|Team|Challenge|Impact|Process|Intent screen|Homepage") bp0.case = clone(bd.case);
+      s.bachV = 1;
+    }
     if (!s.challV) {
       (s.projects || []).forEach(function (pr) {
         var d = (DEF.projects || []).filter(function (x) { return x.slug === pr.slug; })[0];
@@ -112,6 +117,7 @@
   function isVideo(u) { return /\.(mp4|webm|mov)(\?|$)/i.test(u || "") || /^data:video/.test(u || ""); }
   function mediaEl(u, alt, crop) {
     if (!u) return "";
+    if (!/^(https?:|\/|data:|blob:)/.test(u)) u = "/" + u;
     if (crop && crop.c) {
       var c = crop.c, w = c[2] - c[0], h = c[3] - c[1];
       var st = "width:" + (crop.iw / w * 100) + "%;height:" + (crop.ih / h * 100) + "%;left:" + (-c[0] / w * 100) + "%;top:" + (-c[1] / h * 100) + "%";
@@ -248,7 +254,7 @@
       if (ui.editing) {
         var open = ui.addAt === si;
         h += '<div class="addline' + (open ? " open" : "") + '" data-stop="1"><button class="addchip" data-act="add-open" data-i="' + si + '">+ Add</button>' + (open ? '<div class="addmenu">' +
-          [["sub", "Text", "Heading + paragraph"], ["p", "Paragraph", "Body text"], ["feat", "Three columns", "Short points"], ["media", "Image", "Full width"], ["split", "Image rows", "Image + text"], ["table", "Table", "Rows + columns"], ["layers", "Layers", "Labels + tags"], ["challenges", "Challenges", "Problem + approach"], ["quote", "Quote", "Large statement"], ["section", "New section", "Below this one"]].map(function (o) {
+          [["sub", "Text", "Heading + paragraph"], ["p", "Paragraph", "Body text"], ["feat", "Three columns", "Short points"], ["media", "Image", "Full width"], ["split", "Image rows", "Image + text"], ["table", "Table", "Rows + columns"], ["layers", "Layers", "Labels + tags"], ["challenges", "Challenges", "Problem + approach"], ["stats", "Stats", "Big numbers"], ["timeline", "Timeline", "Phases + weeks"], ["quote", "Quote", "Large statement"], ["section", "New section", "Below this one"]].map(function (o) {
             return '<button data-act="add-block" data-k="' + o[0] + '" data-p="' + sp + '" data-i="' + si + '"><span>' + o[1] + '</span><span class="ink40">' + o[2] + "</span></button>";
           }).join("") + '<button class="dz" data-act="del-section" data-i="' + si + '">Delete section</button></div>' : "") + "</div>";
       }
@@ -279,6 +285,21 @@
         return '<div class="tblw' + (ui.editing ? " tedit" : "") + '"><table class="tbl"><thead><tr>' + b.head.map(function (x, i) { return "<th>" + hnd("col", i) + T(bp + ".head." + i, { ph: "Header" }) + "</th>"; }).join("") + "</tr></thead><tbody>" +
           b.rows.map(function (r, ri) { return "<tr>" + r.map(function (x, ci) { return "<td>" + (ci === 0 ? hnd("row", ri) : "") + T(bp + ".rows." + ri + "." + ci, { ph: " " }) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
           (ui.editing ? '<div class="hints" style="margin-top:8px">' + B("tbl", "+ Row", ' data-op="row-end" data-p="' + bp + '"') + B("tbl", "+ Column", ' data-op="col-end" data-p="' + bp + '"') + "</div>" : "");
+      case "stats":
+        return '<div class="stats">' + b.items.map(function (it, ii) {
+          return '<div class="stat blk">' + T(bp + ".items." + ii + ".0", { cls: "stv serif", ph: "50%" }) + T(bp + ".items." + ii + ".1", { tag: "p", cls: "ink55", ph: "what it measures" }) +
+            (ui.editing ? '<button class="lx" style="opacity:1;top:-6px;right:-6px" data-act="stat" data-op="del" data-p="' + bp + '" data-i="' + ii + '" aria-label="Remove stat">×</button>' : "") + "</div>";
+        }).join("") + "</div>" + (ui.editing ? '<div class="hints" style="margin-top:10px">' + B("stat", "+ Stat", ' data-op="add" data-p="' + bp + '" data-i="0"') + "</div>" : "");
+      case "timeline":
+        var tot = +b.total || 12;
+        var span = function (w) { var m = String(w || "").match(/(\d+)\D+(\d+)/) || String(w || "").match(/(\d+)/); var a = m ? +m[1] : 1, z = m && m[2] ? +m[2] : a; return [Math.max(0, (a - 1) / tot * 100), Math.max(4, (z - a + 1) / tot * 100)]; };
+        return '<div class="tl"><div class="tlh"><span>Phase</span><span>Weeks</span><span></span></div>' + b.rows.map(function (r, ri) {
+          var sp = span(r.weeks);
+          return '<div class="tlr blk">' + T(bp + ".rows." + ri + ".label", { cls: "tll", ph: "Phase" }) + T(bp + ".rows." + ri + ".weeks", { cls: "ink55", ph: "1–2" }) +
+            '<div class="tlt"><i style="left:' + sp[0] + "%;width:" + Math.min(100 - sp[0], sp[1]) + '%"></i></div>' +
+            (ui.editing ? '<button class="tinyb bx" data-act="tlr" data-op="del" data-p="' + bp + '" data-i="' + ri + '">' + xIcon + "</button>" : "") + "</div>";
+        }).join("") + '<div class="tlf ink40"><span>Week 1</span><span>Week ' + tot + "</span></div></div>" +
+          (ui.editing ? '<div class="hints" style="margin-top:10px">' + B("tlr", "+ Phase", ' data-op="add" data-p="' + bp + '" data-i="0"') + "</div>" : "");
       case "challenges":
         var cm = ui.lmenu && ui.lmenu.p === bp && ui.lmenu.kind === "ch" ? ui.lmenu : null;
         return '<div class="chs">' + b.items.map(function (c, ci) {
@@ -441,6 +462,8 @@
     media: function () { return { t: "media", img: "", cap: "", ratio: "703/395" }; },
     split: function () { return { t: "split", rows: [{ img: "", ratio: "422/236", h: "Title", d: "A short line." }, { img: "", ratio: "422/236", h: "Title", d: "A short line." }] }; },
     quote: function () { return { t: "quote", text: "A big idea in one sentence." }; },
+    stats: function () { return { t: "stats", items: [["50%", "what it measures"], ["2x", "what it measures"], ["10K", "what it measures"]] }; },
+    timeline: function () { return { t: "timeline", total: 12, rows: [{ label: "Research", weeks: "1–3" }, { label: "Design", weeks: "4–8" }, { label: "Handoff", weeks: "9–12" }] }; },
     challenges: function () { return { t: "challenges", items: [{ k: "Challenge 01", title: "What was hard", text: "Describe the problem in a sentence or two.", al: "Approach", approach: "How you solved it." }] }; },
     layers: function () { return { t: "layers", rows: [{ label: "Layer one", color: "#6aaee0", tags: ["Tag", "Tag"] }, { label: "Layer two", color: "#e47ad0", tags: ["Tag", "Tag"] }, { label: "Layer three", color: "#4caf50", tags: ["Tag"] }] }; },
     table: function () { return { t: "table", head: ["Column 1", "Column 2", "Column 3"], rows: [["", "", ""], ["", "", ""]] }; }
@@ -691,6 +714,12 @@
         break;
       case "del-section": var secs = "projects." + projIndex(ui.slug) + ".case.sections"; ui.addAt = null; change(function (s) { getP(s, secs).splice(i, 1); }); toast("Section deleted. Undo brings it back."); break;
       case "del-block": var parts = p.split("."), bi = +parts.pop(), arr = parts.join("."); ui.sel = null; change(function (s) { getP(s, arr).splice(bi, 1); }); break;
+      case "stat": var sop = el.getAttribute("data-op");
+        change(function (s) { var it = getP(s, p).items; if (sop === "add") it.push(["0%", "what it measures"]); if (sop === "del") { if (it.length > 1) it.splice(i, 1); else toast("Keep at least one stat, or remove the whole block."); } });
+        break;
+      case "tlr": var top = el.getAttribute("data-op");
+        change(function (s) { var rr = getP(s, p).rows; if (top === "add") rr.push({ label: "New phase", weeks: "1–2" }); if (top === "del") { if (rr.length > 1) rr.splice(i, 1); else toast("Keep at least one phase, or remove the whole block."); } });
+        break;
       case "chal": var cop = el.getAttribute("data-op");
         if (cop === "menu") { ui.lmenu = ui.lmenu && ui.lmenu.p === p && ui.lmenu.i === i && ui.lmenu.kind === "ch" ? null : { p: p, i: i, kind: "ch" }; render(); break; }
         ui.lmenu = null;
@@ -758,7 +787,7 @@
       var v = serialize(el).replace(/\n+$/, "").replace(/\u00a0/g, " ");
       if (getP(site, path) !== v) {
         change(function (s) { setP(s, path, v); }, { quiet: true });
-        if (/^(projects\.\d+\.title|links\.\d+\.0)$/.test(path) || /\.(h2|lede|label)$/.test(path)) setTimeout(function () { if (!document.activeElement || !document.activeElement.isContentEditable) render(); }, 0);
+        if (/^(projects\.\d+\.title|links\.\d+\.0)$/.test(path) || /\.(h2|lede|label|weeks)$/.test(path)) setTimeout(function () { if (!document.activeElement || !document.activeElement.isContentEditable) render(); }, 0);
       }
     }
   });
