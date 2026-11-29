@@ -39,6 +39,20 @@
       if (OLDH.indexOf(hash(s.chatFallback)) >= 0) s.chatFallback = DEF.chatFallback;
       s.kbV = 3;
     }
+    if (!s.layersV) {
+      (s.projects || []).forEach(function (pr) {
+        var d = (DEF.projects || []).filter(function (x) { return x.slug === pr.slug; })[0];
+        if (!pr.case || !d || !d.case) return;
+        pr.case.sections.forEach(function (sec) {
+          var ds = d.case.sections.filter(function (x) { return x.label === sec.label; })[0];
+          if (!ds) return;
+          sec.blocks.forEach(function (b, bi) {
+            if (b.t === "feat" && b.items && b.items[0] && b.items[0][0] === "Identity" && ds.blocks[bi] && ds.blocks[bi].t === "layers") sec.blocks[bi] = clone(ds.blocks[bi]);
+          });
+        });
+      });
+      s.layersV = 1;
+    }
     if (s.links) s.links.forEach(function (l) { if (l[1] === "https://www.behance.net/") l[1] = "https://www.behance.net/sahilkhan562"; });
     if (s.cur === "Designing @ Primathon\nin India") s.cur = DEF.cur;
     if (s.prev === "Visual design @ Avsar, UI/UX @ Primathon,\nand AI, fintech and sci-fi projects.") s.prev = DEF.prev;
@@ -222,7 +236,7 @@
       if (ui.editing) {
         var open = ui.addAt === si;
         h += '<div class="addline' + (open ? " open" : "") + '" data-stop="1"><button class="addchip" data-act="add-open" data-i="' + si + '">+ Add</button>' + (open ? '<div class="addmenu">' +
-          [["sub", "Text", "Heading + paragraph"], ["p", "Paragraph", "Body text"], ["feat", "Three columns", "Short points"], ["media", "Image", "Full width"], ["split", "Image rows", "Image + text"], ["table", "Table", "Rows + columns"], ["quote", "Quote", "Large statement"], ["section", "New section", "Below this one"]].map(function (o) {
+          [["sub", "Text", "Heading + paragraph"], ["p", "Paragraph", "Body text"], ["feat", "Three columns", "Short points"], ["media", "Image", "Full width"], ["split", "Image rows", "Image + text"], ["table", "Table", "Rows + columns"], ["layers", "Layers", "Labels + tags"], ["quote", "Quote", "Large statement"], ["section", "New section", "Below this one"]].map(function (o) {
             return '<button data-act="add-block" data-k="' + o[0] + '" data-p="' + sp + '" data-i="' + si + '"><span>' + o[1] + '</span><span class="ink40">' + o[2] + "</span></button>";
           }).join("") + '<button class="dz" data-act="del-section" data-i="' + si + '">Delete section</button></div>' : "") + "</div>";
       }
@@ -253,6 +267,17 @@
         return '<div class="tblw' + (ui.editing ? " tedit" : "") + '"><table class="tbl"><thead><tr>' + b.head.map(function (x, i) { return "<th>" + hnd("col", i) + T(bp + ".head." + i, { ph: "Header" }) + "</th>"; }).join("") + "</tr></thead><tbody>" +
           b.rows.map(function (r, ri) { return "<tr>" + r.map(function (x, ci) { return "<td>" + (ci === 0 ? hnd("row", ri) : "") + T(bp + ".rows." + ri + "." + ci, { ph: " " }) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
           (ui.editing ? '<div class="hints" style="margin-top:8px">' + B("tbl", "+ Row", ' data-op="row-end" data-p="' + bp + '"') + B("tbl", "+ Column", ' data-op="col-end" data-p="' + bp + '"') + "</div>" : "");
+      case "layers":
+        var lm = ui.lmenu && ui.lmenu.p === bp ? ui.lmenu : null;
+        return '<div class="layers">' + b.rows.map(function (r, ri) {
+          var rp = bp + ".rows." + ri;
+          var pal = lm && lm.kind === "color" && lm.i === ri ? '<div class="lpal" data-stop="1">' + LCOLORS.map(function (c) { return '<button data-act="lay" data-op="color" data-v="' + c + '" data-p="' + bp + '" data-i="' + ri + '" style="background:' + c + '" aria-label="Colour ' + c + '"></button>'; }).join("") + "</div>" : "";
+          var rmenu = lm && lm.kind === "row" && lm.i === ri ? '<div class="tmenu" data-stop="1" style="left:auto;right:0;top:28px">' + [["up", "Move up"], ["down", "Move down"], ["del", "Delete layer"]].map(function (x) { return '<button data-act="lay" data-op="' + x[0] + '" data-p="' + bp + '" data-i="' + ri + '"' + (x[0] === "del" ? ' class="dz"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>" : "";
+          return '<div class="lrow"><div class="llabel">' + (ui.editing ? '<button class="ldot" data-act="lay" data-op="pal" data-p="' + bp + '" data-i="' + ri + '" style="background:' + esc(r.color) + '" aria-label="Change colour"></button>' : '<span class="ldot" style="background:' + esc(r.color) + '"></span>') + pal + T(rp + ".label", { ph: "Layer" }) + "</div>" +
+            '<div class="ltags">' + r.tags.map(function (t, ti) { return '<span class="ltag">' + T(rp + ".tags." + ti, { ph: "Tag" }) + (ui.editing ? '<button class="lx" data-act="lay" data-op="tag-del" data-p="' + bp + '" data-i="' + ri + '" data-t="' + ti + '" aria-label="Remove tag">×</button>' : "") + "</span>"; }).join("") +
+            (ui.editing ? '<button class="ladd" data-act="lay" data-op="tag-add" data-p="' + bp + '" data-i="' + ri + '">+ Tag</button>' : "") + "</div>" +
+            (ui.editing ? '<button class="lmore" data-act="lay" data-op="menu" data-p="' + bp + '" data-i="' + ri + '" aria-label="Layer options">⋯</button>' + rmenu : "") + "</div>";
+        }).join("") + "</div>" + (ui.editing ? '<div class="hints" style="margin-top:8px">' + B("lay", "+ Layer", ' data-op="row-add" data-p="' + bp + '" data-i="0"') + "</div>" : "");
       case "media":
         return '<div class="media' + (sel ? " selected" : "") + '" data-sel="' + key + '" style="aspect-ratio:' + esc(b.ratio || "16/9") + '">' + mediaEl(b.img, b.cap || "Image", b.crop ? { c: b.crop, iw: b.iw, ih: b.ih } : null) +
           (b.cap || ui.editing ? '<span class="mono">' + (ui.editing ? T(bp + ".cap", { ph: "Label" }) : esc(b.cap)) + "</span>" : "") +
@@ -395,8 +420,10 @@
     media: function () { return { t: "media", img: "", cap: "", ratio: "703/395" }; },
     split: function () { return { t: "split", rows: [{ img: "", ratio: "422/236", h: "Title", d: "A short line." }, { img: "", ratio: "422/236", h: "Title", d: "A short line." }] }; },
     quote: function () { return { t: "quote", text: "A big idea in one sentence." }; },
+    layers: function () { return { t: "layers", rows: [{ label: "Layer one", color: "#6aaee0", tags: ["Tag", "Tag"] }, { label: "Layer two", color: "#e47ad0", tags: ["Tag", "Tag"] }, { label: "Layer three", color: "#4caf50", tags: ["Tag"] }] }; },
     table: function () { return { t: "table", head: ["Column 1", "Column 2", "Column 3"], rows: [["", "", ""], ["", "", ""]] }; }
   };
+  var LCOLORS = ["#5a5a3c", "#c9cf3f", "#6aaee0", "#e47ad0", "#4caf50", "#e65f2e", "#32404f"];
   var pickPath = null;
   $("#filepick").addEventListener("change", function (e) {
     var f = e.target.files && e.target.files[0], path = pickPath; e.target.value = "";
@@ -443,7 +470,7 @@
     });
     return out.replace(/\{b\}\{\/b\}|\{i\}\{\/i\}/g, "").replace(/\{\/b\}\{b\}/g, "").replace(/\{\/i\}\{i\}/g, "");
   }
-  var SIZES = [13, 15, 18, 22, 28, 36, 48, 64];
+  var SIZE_MIN = 10, SIZE_MAX = 72;
   var fbar = document.createElement("div");
   fbar.id = "fmtbar"; fbar.setAttribute("role", "toolbar"); fbar.setAttribute("aria-label", "Text style");
   fbar.innerHTML = '<button data-f="bold" aria-label="Bold" style="font-weight:600">B</button><button data-f="italic" aria-label="Italic" style="font-style:italic;font-family:\'Libre Baskerville\',serif">I</button><span class="fsp"></span>' +
@@ -472,11 +499,25 @@
   }
   document.addEventListener("selectionchange", function () { if (ui.editing) requestAnimationFrame(placeBar); else if (fbar.className) fbar.className = ""; });
   window.addEventListener("scroll", function () { if (fbar.className) placeBar(); }, { passive: true });
-  fbar.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  var holdT = null, holdI = null;
+  function stopHold() { clearTimeout(holdT); clearInterval(holdI); holdT = holdI = null; }
+  fbar.addEventListener("mousedown", function (e) {
+    e.preventDefault();
+    var b = e.target.closest('[data-f="smaller"],[data-f="larger"]'); if (!b) return;
+    var f = b.getAttribute("data-f"); styleSel(f);
+    holdT = setTimeout(function () { holdI = setInterval(function () { styleSel(f); }, 80); }, 380);
+  });
+  document.addEventListener("mouseup", stopHold);
+  fbar.addEventListener("mouseleave", stopHold);
   fbar.addEventListener("click", function (e) {
     var b = e.target.closest("[data-f]"); if (!b) return;
+    var f0 = b.getAttribute("data-f");
+    if (f0 === "smaller" || f0 === "larger") { if (e.detail === 0) styleSel(f0); return; }
+    styleSel(f0);
+  });
+  function styleSel(f) {
     var host = selHost(); if (!host) return;
-    var f = b.getAttribute("data-f"), sel = window.getSelection();
+    var sel = window.getSelection();
     try { document.execCommand("styleWithCSS", false, false); } catch (x) {}
     if (f === "bold" || f === "italic") document.execCommand(f);
     else if (f === "normal") {
@@ -486,9 +527,7 @@
       hit.forEach(function (sp) { if (!sp.parentNode) return; while (sp.firstChild) sp.parentNode.insertBefore(sp.firstChild, sp); sp.remove(); });
       host.normalize();
     } else {
-      var now = curSize(), next = now, k;
-      if (f === "larger") { for (k = 0; k < SIZES.length; k++) if (SIZES[k] > now) { next = SIZES[k]; break; } }
-      else { for (k = SIZES.length - 1; k >= 0; k--) if (SIZES[k] < now) { next = SIZES[k]; break; } }
+      var now = curSize(), next = Math.max(SIZE_MIN, Math.min(SIZE_MAX, now + (f === "larger" ? 1 : -1)));
       var r = sel.getRangeAt(0), anc = r.commonAncestorContainer;
       anc = anc.nodeType === 3 ? anc.parentElement : anc;
       var own = anc.closest && anc.closest("[data-sz]");
@@ -508,7 +547,7 @@
     }
     host.setAttribute("data-dirty", "1"); setStatus("busy");
     placeBar();
-  });
+  }
 
   /* ---------- notes ---------- */
   var SAMPLE = [{ id: null, text: "Leave a note for Sahil, it shows up here for every visitor.", name: "Sahil", created_at: new Date().toISOString() }];
@@ -592,7 +631,7 @@
       if (t.closest("[data-stop]")) return;
       var selEl = t.closest("[data-sel]");
       if (selEl && !t.closest("[contenteditable]")) { var k = selEl.getAttribute("data-sel"); if (ui.sel !== k) { ui.sel = k; ui.addAt = null; render(); } return; }
-      if (!selEl && (ui.sel || ui.addAt != null || ui.tmenu)) { ui.sel = null; ui.addAt = null; ui.tmenu = null; render(); }
+      if (!selEl && (ui.sel || ui.addAt != null || ui.tmenu || ui.lmenu)) { ui.sel = null; ui.addAt = null; ui.tmenu = null; ui.lmenu = null; render(); }
     }
   });
   function act(name, el, e) {
@@ -630,6 +669,20 @@
         break;
       case "del-section": var secs = "projects." + projIndex(ui.slug) + ".case.sections"; ui.addAt = null; change(function (s) { getP(s, secs).splice(i, 1); }); toast("Section deleted. Undo brings it back."); break;
       case "del-block": var parts = p.split("."), bi = +parts.pop(), arr = parts.join("."); ui.sel = null; change(function (s) { getP(s, arr).splice(bi, 1); }); break;
+      case "lay": var lop = el.getAttribute("data-op");
+        if (lop === "pal" || lop === "menu") { var kd = lop === "pal" ? "color" : "row"; ui.lmenu = ui.lmenu && ui.lmenu.p === p && ui.lmenu.i === i && ui.lmenu.kind === kd ? null : { p: p, i: i, kind: kd }; render(); break; }
+        ui.lmenu = null;
+        change(function (s) {
+          var lb = getP(s, p), rows = lb.rows;
+          if (lop === "color") rows[i].color = el.getAttribute("data-v");
+          if (lop === "tag-add") rows[i].tags.push("New tag");
+          if (lop === "tag-del") rows[i].tags.splice(+el.getAttribute("data-t"), 1);
+          if (lop === "row-add") rows.push({ label: "New layer", color: LCOLORS[rows.length % LCOLORS.length], tags: ["Tag"] });
+          if (lop === "up" && i > 0) rows.splice(i - 1, 0, rows.splice(i, 1)[0]);
+          if (lop === "down" && i < rows.length - 1) rows.splice(i + 1, 0, rows.splice(i, 1)[0]);
+          if (lop === "del") { if (rows.length > 1) rows.splice(i, 1); else toast("Keep at least one layer, or remove the whole block."); }
+        });
+        break;
       case "tmenu": var tk = el.getAttribute("data-k"); ui.tmenu = ui.tmenu && ui.tmenu.p === p && ui.tmenu.kind === tk && ui.tmenu.i === i ? null : { p: p, kind: tk, i: i }; render(); break;
       case "tbl": var op = el.getAttribute("data-op"); ui.tmenu = null;
         change(function (s) {

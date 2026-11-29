@@ -253,3 +253,20 @@ button{font:inherit;color:inherit}
 #fmtbar .fsz{min-width:44px;text-align:center;font-family:'DM Mono',ui-monospace,monospace;font-size:11px;color:rgba(50,64,79,.55)}
 b,strong{font-weight:600}
 .serif b{font-weight:700}
+/* layers block */
+.layers{border-top:1px solid rgba(50,64,79,.1)}
+.lrow{position:relative;display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(50,64,79,.1)}
+.llabel{position:relative;display:flex;align-items:center;gap:10px;color:#32404f}
+.ldot{width:8px;height:8px;flex-shrink:0;border:0;padding:0;display:inline-block}
+button.ldot{transition:transform .15s}button.ldot:hover{transform:scale(1.5)}
+.ltags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ltag{position:relative;display:inline-flex;align-items:center;font-size:13px;line-height:18px;padding:3px 9px;border:1px solid rgba(50,64,79,.16);color:rgba(50,64,79,.75)}
+.lx{position:absolute;top:-8px;right:-8px;width:16px;height:16px;border-radius:50%;border:1px solid rgba(50,64,79,.15);background:#fff;font-size:11px;line-height:13px;padding:0;color:rgba(50,64,79,.55);opacity:0;transition:opacity .15s}
+.ltag:hover .lx{opacity:1}.lx:hover{color:#b3361a}
+.ladd{border:0;background:transparent;font-size:13px;color:rgba(50,64,79,.4);padding:3px 4px;opacity:0;transition:opacity .15s,color .15s}
+.lrow:hover .ladd,.ladd:focus{opacity:1}.ladd:hover{color:#e65f2e}
+.lmore{position:absolute;right:-30px;top:50%;transform:translateY(-50%);border:1px solid rgba(50,64,79,.12);background:#fff;font-size:12px;line-height:14px;padding:0 4px;color:rgba(50,64,79,.55);opacity:0;transition:opacity .15s}
+.lrow:hover .lmore,.lmore:focus{opacity:1}
+.lpal{position:absolute;top:18px;left:-6px;display:flex;gap:6px;background:#fff;border:1px solid rgba(50,64,79,.12);box-shadow:0 8px 28px rgba(50,64,79,.1);padding:6px;z-index:25;animation:sug .14s ease-out both}
+.lpal button{width:14px;height:14px;border:0;padding:0;transition:transform .15s}.lpal button:hover{transform:scale(1.25)}
+@media (max-width:900px){.lrow{grid-template-columns:1fr;gap:8px}.lmore{right:0;top:14px;transform:none}}
