@@ -53,6 +53,18 @@
       });
       s.layersV = 1;
     }
+    if (!s.challV) {
+      (s.projects || []).forEach(function (pr) {
+        var d = (DEF.projects || []).filter(function (x) { return x.slug === pr.slug; })[0];
+        if (!pr.case || !d || !d.case) return;
+        pr.case.sections.forEach(function (sec) {
+          var ds = d.case.sections.filter(function (x) { return x.label === sec.label; })[0];
+          if (!ds || !ds.blocks[0] || ds.blocks[0].t !== "challenges") return;
+          if (sec.blocks.length && sec.blocks.every(function (b) { return b.t === "sub" && /^Challenge \d/i.test(b.h || ""); })) sec.blocks = clone(ds.blocks);
+        });
+      });
+      s.challV = 1;
+    }
     if (s.links) s.links.forEach(function (l) { if (l[1] === "https://www.behance.net/") l[1] = "https://www.behance.net/sahilkhan562"; });
     if (s.cur === "Designing @ Primathon\nin India") s.cur = DEF.cur;
     if (s.prev === "Visual design @ Avsar, UI/UX @ Primathon,\nand AI, fintech and sci-fi projects.") s.prev = DEF.prev;
@@ -236,7 +248,7 @@
       if (ui.editing) {
         var open = ui.addAt === si;
         h += '<div class="addline' + (open ? " open" : "") + '" data-stop="1"><button class="addchip" data-act="add-open" data-i="' + si + '">+ Add</button>' + (open ? '<div class="addmenu">' +
-          [["sub", "Text", "Heading + paragraph"], ["p", "Paragraph", "Body text"], ["feat", "Three columns", "Short points"], ["media", "Image", "Full width"], ["split", "Image rows", "Image + text"], ["table", "Table", "Rows + columns"], ["layers", "Layers", "Labels + tags"], ["quote", "Quote", "Large statement"], ["section", "New section", "Below this one"]].map(function (o) {
+          [["sub", "Text", "Heading + paragraph"], ["p", "Paragraph", "Body text"], ["feat", "Three columns", "Short points"], ["media", "Image", "Full width"], ["split", "Image rows", "Image + text"], ["table", "Table", "Rows + columns"], ["layers", "Layers", "Labels + tags"], ["challenges", "Challenges", "Problem + approach"], ["quote", "Quote", "Large statement"], ["section", "New section", "Below this one"]].map(function (o) {
             return '<button data-act="add-block" data-k="' + o[0] + '" data-p="' + sp + '" data-i="' + si + '"><span>' + o[1] + '</span><span class="ink40">' + o[2] + "</span></button>";
           }).join("") + '<button class="dz" data-act="del-section" data-i="' + si + '">Delete section</button></div>' : "") + "</div>";
       }
@@ -267,6 +279,15 @@
         return '<div class="tblw' + (ui.editing ? " tedit" : "") + '"><table class="tbl"><thead><tr>' + b.head.map(function (x, i) { return "<th>" + hnd("col", i) + T(bp + ".head." + i, { ph: "Header" }) + "</th>"; }).join("") + "</tr></thead><tbody>" +
           b.rows.map(function (r, ri) { return "<tr>" + r.map(function (x, ci) { return "<td>" + (ci === 0 ? hnd("row", ri) : "") + T(bp + ".rows." + ri + "." + ci, { ph: " " }) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
           (ui.editing ? '<div class="hints" style="margin-top:8px">' + B("tbl", "+ Row", ' data-op="row-end" data-p="' + bp + '"') + B("tbl", "+ Column", ' data-op="col-end" data-p="' + bp + '"') + "</div>" : "");
+      case "challenges":
+        var cm = ui.lmenu && ui.lmenu.p === bp && ui.lmenu.kind === "ch" ? ui.lmenu : null;
+        return '<div class="chs">' + b.items.map(function (c, ci) {
+          var cp = bp + ".items." + ci;
+          var menu = cm && cm.i === ci ? '<div class="tmenu" data-stop="1" style="left:auto;right:0;top:28px">' + [["up", "Move up"], ["down", "Move down"], ["del", "Delete challenge"]].map(function (x) { return '<button data-act="chal" data-op="' + x[0] + '" data-p="' + bp + '" data-i="' + ci + '"' + (x[0] === "del" ? ' class="dz"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>" : "";
+          return '<div class="chrow"><div class="chl">' + T(cp + ".k", { cls: "chk", ph: "Challenge 01" }) + T(cp + ".title", { tag: "h3", cls: "cht serif", ph: "Challenge title" }) + T(cp + ".text", { tag: "p", cls: "ink55 pre", ph: "What made it hard" }) + "</div>" +
+            '<div class="chr"><p class="cha">' + T(cp + ".al", { ph: "Approach" }) + "</p>" + T(cp + ".approach", { tag: "p", cls: "ink55 pre", ph: "How you solved it" }) + "</div>" +
+            (ui.editing ? '<button class="lmore" data-act="chal" data-op="menu" data-p="' + bp + '" data-i="' + ci + '" aria-label="Challenge options" style="top:30px;transform:none">⋯</button>' + menu : "") + "</div>";
+        }).join("") + "</div>" + (ui.editing ? '<div class="hints" style="margin-top:10px">' + B("chal", "+ Challenge", ' data-op="add" data-p="' + bp + '" data-i="0"') + "</div>" : "");
       case "layers":
         var lm = ui.lmenu && ui.lmenu.p === bp ? ui.lmenu : null;
         return '<div class="layers">' + b.rows.map(function (r, ri) {
@@ -420,6 +441,7 @@
     media: function () { return { t: "media", img: "", cap: "", ratio: "703/395" }; },
     split: function () { return { t: "split", rows: [{ img: "", ratio: "422/236", h: "Title", d: "A short line." }, { img: "", ratio: "422/236", h: "Title", d: "A short line." }] }; },
     quote: function () { return { t: "quote", text: "A big idea in one sentence." }; },
+    challenges: function () { return { t: "challenges", items: [{ k: "Challenge 01", title: "What was hard", text: "Describe the problem in a sentence or two.", al: "Approach", approach: "How you solved it." }] }; },
     layers: function () { return { t: "layers", rows: [{ label: "Layer one", color: "#6aaee0", tags: ["Tag", "Tag"] }, { label: "Layer two", color: "#e47ad0", tags: ["Tag", "Tag"] }, { label: "Layer three", color: "#4caf50", tags: ["Tag"] }] }; },
     table: function () { return { t: "table", head: ["Column 1", "Column 2", "Column 3"], rows: [["", "", ""], ["", "", ""]] }; }
   };
@@ -669,6 +691,18 @@
         break;
       case "del-section": var secs = "projects." + projIndex(ui.slug) + ".case.sections"; ui.addAt = null; change(function (s) { getP(s, secs).splice(i, 1); }); toast("Section deleted. Undo brings it back."); break;
       case "del-block": var parts = p.split("."), bi = +parts.pop(), arr = parts.join("."); ui.sel = null; change(function (s) { getP(s, arr).splice(bi, 1); }); break;
+      case "chal": var cop = el.getAttribute("data-op");
+        if (cop === "menu") { ui.lmenu = ui.lmenu && ui.lmenu.p === p && ui.lmenu.i === i && ui.lmenu.kind === "ch" ? null : { p: p, i: i, kind: "ch" }; render(); break; }
+        ui.lmenu = null;
+        change(function (s) {
+          var it = getP(s, p).items;
+          if (cop === "add") { var n = it.length + 1; it.push({ k: "Challenge " + (n < 10 ? "0" + n : n), title: "What was hard", text: "Describe the problem in a sentence or two.", al: "Approach", approach: "How you solved it." }); }
+          if (cop === "up" && i > 0) it.splice(i - 1, 0, it.splice(i, 1)[0]);
+          if (cop === "down" && i < it.length - 1) it.splice(i + 1, 0, it.splice(i, 1)[0]);
+          if (cop === "del") { if (it.length > 1) it.splice(i, 1); else toast("Keep at least one challenge, or remove the whole block."); }
+          if (cop === "up" || cop === "down" || cop === "del") it.forEach(function (c, x) { if (/^Challenge \d+$/i.test(c.k)) c.k = "Challenge " + (x + 1 < 10 ? "0" + (x + 1) : x + 1); });
+        });
+        break;
       case "lay": var lop = el.getAttribute("data-op");
         if (lop === "pal" || lop === "menu") { var kd = lop === "pal" ? "color" : "row"; ui.lmenu = ui.lmenu && ui.lmenu.p === p && ui.lmenu.i === i && ui.lmenu.kind === kd ? null : { p: p, i: i, kind: kd }; render(); break; }
         ui.lmenu = null;
