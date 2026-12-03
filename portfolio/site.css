@@ -299,3 +299,22 @@ button.ldot{transition:transform .15s}button.ldot:hover{transform:scale(1.5)}
 .tlf{display:grid;grid-template-columns:200px 70px 1fr;gap:16px;font-size:12px;padding-top:6px}
 .tlf span:first-child{grid-column:3;justify-self:start}.tlf span:last-child{grid-column:3;justify-self:end;grid-row:1}
 @media (max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stv{font-size:28px;line-height:34px}.tlh,.tlr{grid-template-columns:1fr 56px}.tlh span:last-child{display:none}.tlt{grid-column:1/-1}.tlf{display:none}}
+
+.team{display:flex;flex-wrap:wrap;gap:8px 40px;align-items:baseline;border-top:1px solid rgba(50,64,79,.1);padding-top:20px}
+.tm{display:inline-flex;align-items:baseline;gap:8px;font-size:16px}
+.tmn{font-size:32px;line-height:36px}
+.numl{list-style:none;margin:0;padding:20px 0 0;border-top:1px solid rgba(50,64,79,.1);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 40px;counter-reset:n}
+.numl li{position:relative;display:flex;gap:14px;align-items:baseline;font-size:16px;line-height:24px}
+.nn{font-family:"DM Mono",monospace;font-size:12px;color:#e65f2e;flex:none}
+.barsg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 56px;border-top:1px solid rgba(50,64,79,.1);padding-top:20px}
+.barsl{font-size:13px;margin-bottom:14px;text-transform:none}
+.brow{margin-bottom:18px}
+.brt{display:flex;justify-content:space-between;gap:16px;align-items:baseline;font-size:15px;line-height:22px}
+.brv{font-family:"Libre Baskerville",serif;font-size:18px;white-space:nowrap}
+.brb{height:4px;background:rgba(50,64,79,.08);border-radius:2px;margin-top:8px;overflow:hidden}
+.brb i{display:block;height:100%;width:var(--w);background:#e65f2e;border-radius:2px;transform-origin:left;animation:brgrow 1s cubic-bezier(.2,.7,.2,1) both}
+@keyframes brgrow{from{transform:scaleX(0)}}
+.stats.cards{border-top:0;padding-top:0;gap:16px}
+.stats.cards .stat{background:#fff;border:1px solid rgba(50,64,79,.08);border-radius:6px;padding:20px 22px}
+.stats.cards .stv{color:#2f8a4a}
+@media (max-width:900px){.numl,.barsg{grid-template-columns:1fr}.stats.cards{grid-template-columns:1fr}}

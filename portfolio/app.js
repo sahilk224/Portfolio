@@ -77,6 +77,14 @@
       }
       s.bachV = 2;
     }
+    if (s.bachV < 3) {
+      var br = (s.projects || []).filter(function (x) { return x.slug === "bachatt"; })[0], brd = (DEF.projects || []).filter(function (x) { return x.slug === "bachatt"; })[0];
+      if (br && br.case && brd && brd.case) ["Team", "Challenge", "Impact"].forEach(function (l) {
+        var a1 = br.case.sections.filter(function (x) { return x.label === l; })[0], a2 = brd.case.sections.filter(function (x) { return x.label === l; })[0];
+        if (a1 && a2 && !a1.blocks.some(function (b) { return /^(team|numlist|bars)$/.test(b.t) || b.cards; })) a1.blocks = clone(a2.blocks);
+      });
+      s.bachV = 3;
+    }
     if (!s.challV) {
       (s.projects || []).forEach(function (pr) {
         var d = (DEF.projects || []).filter(function (x) { return x.slug === pr.slug; })[0];
@@ -304,8 +312,26 @@
         return '<div class="tblw' + (ui.editing ? " tedit" : "") + '"><table class="tbl"><thead><tr>' + b.head.map(function (x, i) { return "<th>" + hnd("col", i) + T(bp + ".head." + i, { ph: "Header" }) + "</th>"; }).join("") + "</tr></thead><tbody>" +
           b.rows.map(function (r, ri) { return "<tr>" + r.map(function (x, ci) { return "<td>" + (ci === 0 ? hnd("row", ri) : "") + T(bp + ".rows." + ri + "." + ci, { ph: " " }) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
           (ui.editing ? '<div class="hints" style="margin-top:8px">' + B("tbl", "+ Row", ' data-op="row-end" data-p="' + bp + '"') + B("tbl", "+ Column", ' data-op="col-end" data-p="' + bp + '"') + "</div>" : "");
+      case "team":
+        return '<div class="team">' + b.items.map(function (it, ii) {
+          return '<span class="tm">' + T(bp + ".items." + ii + ".0", { cls: "tmn serif", ph: "2" }) + T(bp + ".items." + ii + ".1", { cls: "ink80", ph: "role" }) + "</span>";
+        }).join("") + "</div>" + (b.note || ui.editing ? T(bp + ".note", { tag: "p", cls: "ink55", md: true, style: "margin-top:10px", ph: "Your part in it" }) : "");
+      case "numlist":
+        return '<ol class="numl">' + b.items.map(function (it, ii) {
+          return '<li class="blk"><span class="nn">' + String(ii + 1).padStart(2, "0") + "</span>" + T(bp + ".items." + ii, { cls: "ink80", ph: "Point" }) +
+            (ui.editing ? '<button class="lx" style="opacity:1;top:-4px;right:-6px" data-act="nl" data-op="del" data-p="' + bp + '" data-i="' + ii + '" aria-label="Remove">×</button>' : "") + "</li>";
+        }).join("") + "</ol>" + (ui.editing ? '<div class="hints" style="margin-top:10px">' + B("nl", "+ Point", ' data-op="add" data-p="' + bp + '" data-i="0"') + "</div>" : "");
+      case "bars":
+        return '<div class="barsg">' + b.groups.map(function (g, gi) {
+          var gp = bp + ".groups." + gi;
+          return "<div>" + T(gp + ".label", { tag: "p", cls: "barsl ink55", ph: "Group" }) + g.items.map(function (it, ii) {
+            var m = /^\s*(\d+(?:\.\d+)?)\s*%/.exec(it[0] || ""), w = m ? Math.min(100, +m[1]) : 0;
+            return '<div class="brow">' + '<div class="brt">' + T(gp + ".items." + ii + ".1", { cls: "ink80", ph: "What happened" }) + T(gp + ".items." + ii + ".0", { cls: "brv", ph: "10%" }) + "</div>" +
+              (m ? '<div class="brb"><i style="--w:' + w + '%"></i></div>' : "") + "</div>";
+          }).join("") + "</div>";
+        }).join("") + "</div>";
       case "stats":
-        return '<div class="stats">' + b.items.map(function (it, ii) {
+        return '<div class="stats' + (b.cards ? " cards" : "") + '">' + b.items.map(function (it, ii) {
           return '<div class="stat blk">' + T(bp + ".items." + ii + ".0", { cls: "stv serif", ph: "50%" }) + T(bp + ".items." + ii + ".1", { tag: "p", cls: "ink55", ph: "what it measures" }) +
             (ui.editing ? '<button class="lx" style="opacity:1;top:-6px;right:-6px" data-act="stat" data-op="del" data-p="' + bp + '" data-i="' + ii + '" aria-label="Remove stat">×</button>' : "") + "</div>";
         }).join("") + "</div>" + (ui.editing ? '<div class="hints" style="margin-top:10px">' + B("stat", "+ Stat", ' data-op="add" data-p="' + bp + '" data-i="0"') + "</div>" : "");
@@ -735,6 +761,9 @@
       case "del-block": var parts = p.split("."), bi = +parts.pop(), arr = parts.join("."); ui.sel = null; change(function (s) { getP(s, arr).splice(bi, 1); }); break;
       case "stat": var sop = el.getAttribute("data-op");
         change(function (s) { var it = getP(s, p).items; if (sop === "add") it.push(["0%", "what it measures"]); if (sop === "del") { if (it.length > 1) it.splice(i, 1); else toast("Keep at least one stat, or remove the whole block."); } });
+        break;
+      case "nl": var nop = el.getAttribute("data-op");
+        change(function (s) { var it = getP(s, p).items; if (nop === "add") it.push("New point"); if (nop === "del") { if (it.length > 1) it.splice(i, 1); else toast("Keep at least one point, or remove the whole block."); } });
         break;
       case "tlr": var top = el.getAttribute("data-op");
         change(function (s) { var rr = getP(s, p).rows; if (top === "add") rr.push({ label: "New phase", weeks: "1–2" }); if (top === "del") { if (rr.length > 1) rr.splice(i, 1); else toast("Keep at least one phase, or remove the whole block."); } });
