@@ -58,6 +58,25 @@
       if (bp0 && bd && bp0.case && bp0.case.sections.map(function (x) { return x.label; }).join("|") === "Overview|Team|Challenge|Impact|Process|Intent screen|Homepage") bp0.case = clone(bd.case);
       s.bachV = 1;
     }
+    if (s.bachV < 2) {
+      var bq = (s.projects || []).filter(function (x) { return x.slug === "bachatt"; })[0], bqd = (DEF.projects || []).filter(function (x) { return x.slug === "bachatt"; })[0];
+      if (bq && bq.case && bqd && bqd.case) {
+        var map = {}, walk = function (o, f) { if (o && typeof o === "object") { f(o); Object.keys(o).forEach(function (k) { walk(o[k], f); }); } };
+        var olds = [], news = [];
+        walk(bqd.case, function (o) { if (o.t === "media" || (o.img && o.h !== undefined)) news.push(o); });
+        ["phone", "i1", "i2", "i3", "i4", "i5", "i6", "i7", "i8", "h1", "h2", "h3", "h4", "h5", "journey", "final", "mockups"].forEach(function (n) { map["images/bachatt/" + n + ".jpg"] = 1; });
+        walk(bq.case, function (o) {
+          if (o.t === "split" && o.rows && o.rows.some(function (r) { return /images\/bachatt\//.test(r.img || ""); })) o.frame = true;
+          if (o.img && map[o.img]) {
+            var nm = o.img.split("/").pop().replace(".jpg", ""), nn = { phone: "cover", final: "home4", mockups: "iso" }[nm] || nm;
+            var hit = news.filter(function (x) { return x.img && x.img.indexOf("/v2/" + nn + ".") > -1; })[0];
+            if (hit) { o.img = hit.img; if (hit.ratio) o.ratio = hit.ratio; delete o.crop; }
+          }
+          ["p", "d", "text"].forEach(function (k) { if (typeof o[k] === "string") o[k] = o[k].replace(/images\/bachatt\/(intent|home)-full\.jpg/g, "images/bachatt/v2/$1-full.jpg"); });
+        });
+      }
+      s.bachV = 2;
+    }
     if (!s.challV) {
       (s.projects || []).forEach(function (pr) {
         var d = (DEF.projects || []).filter(function (x) { return x.slug === pr.slug; })[0];
@@ -327,7 +346,7 @@
       case "split":
         return '<div style="display:flex;flex-direction:column;gap:48px">' + b.rows.map(function (r, ri) {
           var rp = bp + ".rows." + ri, rk = "m:" + rp, rs = ui.editing && ui.sel === rk;
-          return '<div class="splitrow"><div class="media' + (rs ? " selected" : "") + '" data-sel="' + rk + '" style="aspect-ratio:' + esc(r.ratio || "422/236") + '">' + mediaEl(r.img, r.h) +
+          return '<div class="splitrow' + (b.frame ? " framed" : "") + '"><div class="media' + (b.frame ? " shot" : "") + (rs ? " selected" : "") + '" data-sel="' + rk + '" style="aspect-ratio:' + esc(b.frame ? "422/460" : (r.ratio || "422/236")) + '">' + mediaEl(r.img, r.h) +
             (rs ? toolbar([B("replace", "Replace", ' data-path="' + rp + '.img"'), "|", B("fit", "Fit", ' data-p="' + rp + '"')]) : "") + "</div>" +
             "<div>" + T(rp + ".h", { tag: "p", ph: "Title" }) + T(rp + ".d", { tag: "p", cls: "ink55 pre", md: true, style: "margin-top:4px", ph: "Short line" }) + "</div></div>";
         }).join("") + (ui.editing ? '<div class="hints" style="margin-top:-32px"><button data-act="add-row" data-p="' + bp + '">+ Row</button></div>' : "") + "</div>";

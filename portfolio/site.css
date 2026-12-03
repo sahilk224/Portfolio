@@ -89,6 +89,10 @@ button{font:inherit;color:inherit}
 .media .mono{position:absolute;left:12px;top:10px;z-index:1}
 .crop{position:absolute;max-width:none}
 .splitrow{display:grid;grid-template-columns:422px minmax(0,1fr);gap:32px;align-items:center}
+.splitrow.framed{align-items:start}
+.splitrow.framed>div:last-child{padding-top:24px}
+.media.shot{background:rgba(50,64,79,.04);border:1px solid rgba(50,64,79,.06);border-radius:4px;display:flex;align-items:center;justify-content:center;padding:28px}
+.media.shot .fill{position:static;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;box-shadow:0 1px 2px rgba(50,64,79,.08),0 12px 32px -12px rgba(50,64,79,.22)}
 .quote{font-family:'Libre Baskerville',Georgia,serif;font-size:22px;line-height:32px;letter-spacing:-.3px;padding-left:20px;border-left:2px solid #e65f2e}
 .tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}
 .tbl th{text-align:left;font-weight:400;color:rgba(50,64,79,.55);padding:8px 12px 8px 0;border-bottom:1px solid rgba(50,64,79,.1)}
@@ -214,6 +218,7 @@ button{font:inherit;color:inherit}
   .g3{grid-template-columns:1fr}
   .casein{padding:32px 0 0}
   .splitrow{grid-template-columns:1fr;gap:12px}
+  .splitrow.framed>div:last-child{padding-top:0}
   .panel{width:100%}
   #app.side-open{padding-right:0 !important}
   .list{grid-template-columns:1fr}
