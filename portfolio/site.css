@@ -1,6 +1,7 @@
+@font-face{font-family:'Lausanne';src:url('/fonts/lausanne-300.woff2') format('woff2');font-weight:300 400;font-style:normal;font-display:swap}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:#fff;color:#32404f;font-family:Geist,Arial,sans-serif;font-size:15px;line-height:22.5px;-webkit-font-smoothing:antialiased}
+body{margin:0;background:#fff;color:#32404f;font-family:Lausanne,Geist,Arial,sans-serif;font-size:15px;line-height:22.5px;-webkit-font-smoothing:antialiased}
 body::after{content:"";position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background-size:240px auto;opacity:.18;mix-blend-mode:multiply;pointer-events:none;z-index:9998}
 ::selection{background:rgba(230,95,46,.1);color:#e65f2e}
 a{color:inherit;text-decoration:none}
@@ -249,7 +250,7 @@ button{font:inherit;color:inherit}
 .tmenu button:hover{background:rgba(50,64,79,.05)}
 .tmenu .dz{color:#b3361a}
 /* text style bar */
-#fmtbar{position:fixed;z-index:90;display:none;align-items:center;gap:2px;background:#fff;border:1px solid rgba(50,64,79,.14);box-shadow:0 8px 28px rgba(50,64,79,.14);padding:3px;font-family:Geist,Arial,sans-serif}
+#fmtbar{position:fixed;z-index:90;display:none;align-items:center;gap:2px;background:#fff;border:1px solid rgba(50,64,79,.14);box-shadow:0 8px 28px rgba(50,64,79,.14);padding:3px;font-family:Lausanne,Geist,Arial,sans-serif}
 #fmtbar.on{display:flex;animation:sug .14s ease-out both}
 #fmtbar button{border:0;background:transparent;min-width:28px;height:26px;padding:0 8px;font-size:13px;color:#32404f;transition:background-color .15s,color .15s}
 #fmtbar button:hover{color:#e65f2e}
