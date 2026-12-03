@@ -85,6 +85,10 @@
       });
       s.bachV = 3;
     }
+    if (s.bachV < 4) {
+      (s.projects || []).forEach(function (pr) { if (pr.case) pr.case.sections.forEach(function (sec) { sec.blocks.forEach(function (b) { if (b.t === "stats" && b.cards) b.items.forEach(function (it) { it[0] = String(it[0]).replace(/^↑\s*/, "+"); }); }); }); });
+      s.bachV = 4;
+    }
     if (!s.challV) {
       (s.projects || []).forEach(function (pr) {
         var d = (DEF.projects || []).filter(function (x) { return x.slug === pr.slug; })[0];
@@ -318,7 +322,7 @@
         }).join("") + "</div>" + (b.note || ui.editing ? T(bp + ".note", { tag: "p", cls: "ink55", md: true, style: "margin-top:10px", ph: "Your part in it" }) : "");
       case "numlist":
         return '<ol class="numl">' + b.items.map(function (it, ii) {
-          return '<li class="blk"><span class="nn">' + String(ii + 1).padStart(2, "0") + "</span>" + T(bp + ".items." + ii, { cls: "ink80", ph: "Point" }) +
+          return '<li class="blk"><span class="nn">' + (ii + 1) + "." + "</span>" + T(bp + ".items." + ii, { cls: "ink80", ph: "Point" }) +
             (ui.editing ? '<button class="lx" style="opacity:1;top:-4px;right:-6px" data-act="nl" data-op="del" data-p="' + bp + '" data-i="' + ii + '" aria-label="Remove">×</button>' : "") + "</li>";
         }).join("") + "</ol>" + (ui.editing ? '<div class="hints" style="margin-top:10px">' + B("nl", "+ Point", ' data-op="add" data-p="' + bp + '" data-i="0"') + "</div>" : "");
       case "bars":
