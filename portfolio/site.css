@@ -44,6 +44,7 @@ button{font:inherit;color:inherit}
 .wcol{display:flex;flex-direction:column;gap:32px}
 .card{display:block;position:relative}
 .tile{position:relative;overflow:hidden;background:rgba(50,64,79,.05);display:grid;place-items:center}
+.uare-slot{position:absolute;inset:0;display:grid;place-items:center}
 .tile .nm{font-size:22px;font-weight:500;letter-spacing:-.3px;color:rgba(50,64,79,.8);padding:0 16px;text-align:center}
 .fill{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ov{position:absolute;inset:0;transition:background-color .3s ease-in-out}
