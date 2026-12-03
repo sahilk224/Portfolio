@@ -184,7 +184,7 @@
           '<div class="ov"></div>' + (p.hide && ui.editing ? '<span class="hidden-tag">Hidden</span>' : "") +
           (sel ? toolbar([B("replace", "Replace", ' data-path="projects.' + i + '.img"'), "|", B("settings", "Settings", ' data-i="' + i + '"')]) : "") +
           "</div>" +
-          '<div class="cap">' + T("projects." + i + ".title", { cls: "ink80", ph: "Title" }) + '<span class="ink25">/</span>' + T("projects." + i + ".meta", { cls: "ink55", ph: "Shipped 2026" }) + "</div></div>";
+          '<div class="cap">' + T("projects." + i + ".title", { cls: "ink80", ph: "Title" }) + '<span class="ink25">/</span>' + (!ui.editing && p.opens === "case" && p.case ? metaFaces(p, i) : T("projects." + i + ".meta", { cls: "ink55", ph: "Shipped 2026" })) + "</div></div>";
       }).join("") + (ui.editing && ci === addCol ? '<button class="ghost" data-act="add-project" style="aspect-ratio:463/291">+ New project</button>' : "") + "</div>";
     };
     return '<div class="' + pgc() + '">' +
@@ -388,6 +388,8 @@
   function pgc() { return lastPage === ui.page + (ui.slug || "") ? "" : "pg"; }
   function render() {
     var app = $("#app");
+    if (ui.page !== "work") hoverCard = null;
+    if (window.gsap) document.documentElement.classList.add("gs");
     var side = ui.chat || ui.sheet != null;
     var isCase = ui.page === "case", pi = isCase ? projIndex(ui.slug) : -1;
     var nav = [["Work", "/", "work"], ["Fun", "/fun", "fun"], ["Notes", "/notes", "notes"], ["About", "/about", "about"]];
@@ -420,7 +422,114 @@
     document.title = isCase && pi >= 0 ? site.projects[pi].title + " | Mohammad Sahil" : ui.page === "work" ? "Mohammad Sahil | Product Designer" : ui.page.charAt(0).toUpperCase() + ui.page.slice(1) + " | Mohammad Sahil";
     var cb = $(".chat-body"); if (cb) cb.scrollTop = cb.scrollHeight;
     showDims();
+    syncChat();
   }
+
+  /* ---------- motion: card caption shimmer (cube-motion morph) ---------- */
+  var hoverCard = null;
+  function metaFaces(p, i) {
+    var go = hoverCard === String(i);
+    var a = '<span class="ink55"' + (go ? ' aria-hidden="true" inert' : "") + ">" + esc(p.meta) + "</span>";
+    var b = '<span class="cs-go"' + (go ? "" : ' aria-hidden="true" inert') + ">Read case study →</span>";
+    return '<span class="faces" data-go="' + (go ? 1 : 0) + '">' + (go ? b.replace('class="cs-go"', 'class="cs-go"') + a.replace('class="ink55"', 'class="ink55 hidden"') : a + b.replace('class="cs-go"', 'class="hidden cs-go"')) + "</span>";
+  }
+  function faceSwap(w) {
+    var kids = Array.prototype.slice.call(w.children);
+    var out = kids.filter(function (c) { return !c.hasAttribute("aria-hidden"); })[0];
+    var inn = kids.filter(function (c) { return c.hasAttribute("aria-hidden"); })[0];
+    if (!out || !inn) return;
+    inn.classList.remove("hidden");
+    window.__cm.morph(out, inn);
+  }
+  function setFace(card, go) {
+    var w = card && card.querySelector(".faces");
+    if (!w || !window.__cm) return;
+    if ((w.getAttribute("data-go") === "1") === go) return;
+    w.setAttribute("data-go", go ? "1" : "0");
+    faceSwap(w);
+  }
+  document.addEventListener("pointerenter", function (e) {
+    var c = e.target;
+    if (e.pointerType !== "mouse" || !(c instanceof Element) || !c.matches("[data-card]")) return;
+    hoverCard = c.getAttribute("data-card"); setFace(c, true);
+  }, true);
+  document.addEventListener("pointerleave", function (e) {
+    var c = e.target;
+    if (e.pointerType !== "mouse" || !(c instanceof Element) || !c.matches("[data-card]")) return;
+    if (hoverCard === c.getAttribute("data-card")) hoverCard = null;
+    setFace(c, false);
+  }, true);
+  document.addEventListener("focusin", function (e) { var c = e.target instanceof Element && e.target.closest("[data-card]"); if (c) setFace(c, true); });
+  document.addEventListener("focusout", function (e) { var c = e.target instanceof Element && e.target.closest("[data-card]"); if (c && !c.contains(e.relatedTarget)) setFace(c, false); });
+
+  /* ---------- motion: SahiLLM panel (GSAP slide + cube-motion rise/leave) ---------- */
+  var CH = { open: false, el: null, tl: null, seq: 0 };
+  var scrim = null;
+  function calmMotion() { return window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  function getScrim() {
+    if (scrim) return scrim;
+    scrim = document.createElement("div");
+    scrim.id = "chat-scrim";
+    scrim.setAttribute("aria-hidden", "true");
+    scrim.addEventListener("click", function () { closeChat(); });
+    document.body.appendChild(scrim);
+    return scrim;
+  }
+  function chatTimeline(el) {
+    var g = window.gsap, s = getScrim(), d = calmMotion();
+    g.set(s, { opacity: 0, visibility: "hidden" });
+    g.set(el, { xPercent: 105, visibility: "hidden" });
+    return g.timeline({ paused: true })
+      .set([el, s], { visibility: "visible" })
+      .to(s, { opacity: 1, duration: d ? 0.01 : 0.3 }, 0)
+      .to(el, { xPercent: 0, duration: d ? 0.01 : 0.55, ease: "power4.out" }, 0);
+  }
+  function syncChat() {
+    var el = $(".chatp");
+    if (!el || !window.gsap) return;
+    if (el !== CH.el) {
+      var old = CH.tl, prog = old ? old.progress() : 0, active = old && old.isActive(), rev = old && old.reversed(), ts = old ? old.timeScale() : 1;
+      if (old) old.kill();
+      CH.el = el; CH.tl = chatTimeline(el);
+      CH.tl.progress(prog).pause();
+      if (active) { CH.tl.timeScale(ts); if (rev) CH.tl.reverse(); else CH.tl.play(); }
+    }
+    if (ui.chat !== CH.open) { CH.open = ui.chat; CH.seq++; CH.tl.timeScale(1).progress(ui.chat ? 1 : 0).pause(); }
+    el.setAttribute("aria-hidden", CH.open ? "false" : "true");
+  }
+  function openChat(cb) {
+    if (CH.open && ui.chat) return;
+    CH.open = true; CH.seq++;
+    ui.chat = true; ui.sheet = null; render();
+    if (!CH.tl) return;
+    CH.tl.timeScale(1).play();
+    var cm = window.__cm, el = CH.el;
+    if (cm && el) {
+      var head = $$(".chat-body h3, .chat-in", el);
+      if (head.length) cm.rise(head);
+      var sugs = $$(".sug", el);
+      if (sugs.length) cm.rise(sugs, { delay: 120 });
+    }
+    if (cb) cb();
+  }
+  function closeChat() {
+    if (!CH.open) return;
+    CH.open = false; var my = ++CH.seq;
+    ui.chat = false; render();
+    var el = CH.el, cm = window.__cm;
+    var sugs = el ? $$(".sug", el) : [];
+    var wait = cm && sugs.length ? Promise.all(cm.leave(sugs).map(function (an) { return an.finished; })) : Promise.resolve();
+    wait.catch(function (err) { if (!err || err.name !== "AbortError") throw err; }).then(function () {
+      if (my !== CH.seq || !CH.tl) return;
+      CH.tl.timeScale(1.4).reverse();
+    });
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !CH.open) return;
+    var t = e.target;
+    if (t && t.isContentEditable) return;
+    closeChat();
+  });
 
   /* image slot size labels (edit mode) */
   var dimRO = window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { setDim(e.target); }); }) : null;
@@ -674,7 +783,7 @@
     var words = a.replace(/\*\*/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").split(" ");
     ui.msgs.forEach(function (m) { if (!m.me) { m.done = true; } });
     ui.msgs.push({ me: true, words: [], text: q, done: true }, { me: false, words: [], text: a, done: false });
-    ui.chat = true; ui.sheet = null; render();
+    if (window.gsap && !ui.chat) openChat(); else { ui.chat = true; ui.sheet = null; render(); }
     var i = 0;
     chatTimer = setInterval(function () {
       i++; ui.msgs[ui.msgs.length - 1].words = words.slice(0, i);
@@ -731,7 +840,7 @@
   function act(name, el, e) {
     var i = +el.getAttribute("data-i"), p = el.getAttribute("data-p");
     switch (name) {
-      case "chat": ui.chat = !ui.chat; ui.sheet = null; render(); if (ui.chat) setTimeout(function () { var q = $("#chat-q"); if (q && window.innerWidth > 900) q.focus(); }, 350); break;
+      case "chat": if (!window.gsap) { ui.chat = !ui.chat; ui.sheet = null; render(); } else if (ui.chat) closeChat(); else openChat(); if (ui.chat) setTimeout(function () { var q = $("#chat-q"); if (q && window.innerWidth > 900) q.focus(); }, 350); break;
       case "chat-reset": clearInterval(chatTimer); ui.msgs = []; render(); break;
       case "ask": ask(site.kb[i].q, site.kb[i].a); break;
       case "ask-go": var q = (window.getSelection() + "").trim().slice(0, 80); hideAsk(); window.getSelection().removeAllRanges(); ask("Tell me more about “" + q + "”", answerFor(q) === site.chatFallback ? "That line is about how I work: end to end, from research to shipped UI, making complex products feel obvious. Ask me about a project for the details!" : answerFor(q)); break;

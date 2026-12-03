@@ -345,3 +345,12 @@ button.ldot{transition:transform .15s}button.ldot:hover{transform:scale(1.5)}
 @media (max-width:900px){.stats .stv{font-size:15px;line-height:22.5px}}
 .tlt i{background:rgba(50,64,79,.45);opacity:1}
 .tll{color:#32404f}
+
+/* motion: card caption faces + SahiLLM panel */
+.faces{position:relative;display:inline-flex;align-items:center}
+.faces>*{display:inline-flex;align-items:center;white-space:nowrap;will-change:opacity,filter,scale}
+.faces>.hidden{position:absolute;inset:0;opacity:0}
+.cs-go{color:#e65f2e}
+.gs .chatp{transform:none;transition:none;visibility:hidden}
+.gs .chatp .sug{animation:none}
+#chat-scrim{position:fixed;inset:0;z-index:39;background:rgba(30,40,50,.12);opacity:0;visibility:hidden}
