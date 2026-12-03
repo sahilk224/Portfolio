@@ -180,7 +180,8 @@
         var cls = "card" + (sel ? " selected" : "") + (ui.drag === i ? " dragging" : "") + (ui.drop === i && ui.drag !== i ? " dropT" : "");
         return '<div class="' + cls + '" data-sel="' + key + '" data-card="' + i + '"' + (ui.editing ? ' draggable="true"' : "") + ' data-cursor="' + (ui.editing ? "" : LABEL[p.opens] || "View project") + '" style="' + (p.hide ? "opacity:.45" : "") + '">' +
           '<div class="tile" style="aspect-ratio:' + esc(p.ratio || "463/291") + '">' +
-          (p.img ? mediaEl(p.img, p.title + " thumbnail") : '<span class="nm">' + esc(p.title) + "</span>") +
+          (p.slug === "uare-ai" && !ui.editing ? '<div class="uare-slot">' + (p.img ? mediaEl(p.img, p.title + " thumbnail") : '<span class="nm">' + esc(p.title) + "</span>") + "</div>" :
+            p.img ? mediaEl(p.img, p.title + " thumbnail") : '<span class="nm">' + esc(p.title) + "</span>") +
           '<div class="ov"></div>' + (p.hide && ui.editing ? '<span class="hidden-tag">Hidden</span>' : "") +
           (sel ? toolbar([B("replace", "Replace", ' data-path="projects.' + i + '.img"'), "|", B("settings", "Settings", ' data-i="' + i + '"')]) : "") +
           "</div>" +
@@ -421,6 +422,7 @@
     document.title = isCase && pi >= 0 ? site.projects[pi].title + " | Mohammad Sahil" : ui.page === "work" ? "Mohammad Sahil | Product Designer" : ui.page.charAt(0).toUpperCase() + ui.page.slice(1) + " | Mohammad Sahil";
     var cb = $(".chat-body"); if (cb) cb.scrollTop = cb.scrollHeight;
     showDims();
+    if (window.UareThumb) window.UareThumb.attach($(".uare-slot"));
   }
 
   /* ---------- motion: card caption shimmer (cube-motion morph) ---------- */
