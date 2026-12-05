@@ -351,3 +351,13 @@ button.ldot{transition:transform .15s}button.ldot:hover{transform:scale(1.5)}
 .faces>*{display:inline-flex;align-items:center;white-space:nowrap;will-change:opacity,filter,scale}
 .faces>.hidden{position:absolute;inset:0;opacity:0}
 .cs-go{color:#e65f2e}
+
+/* mobile: grain scrolls with the page, header sits in the flow, open panels own the screen */
+@media (max-width:900px){
+  body{position:relative}
+  body::after{position:absolute}
+  .top{position:absolute;background:transparent}
+  .top::after{content:"";position:absolute;left:24px;right:24px;bottom:0;height:1px;background:rgba(50,64,79,.08)}
+  html.m-side,html.m-side body{background:#f5f6f7;overflow:hidden}
+  html.m-side #app>:not(.panel):not(#askpop):not(.ebar){visibility:hidden}
+}
