@@ -178,14 +178,14 @@
       return '<div class="wcol">' + list.map(function (i) {
         var p = site.projects[i], key = "card:" + i, sel = ui.editing && ui.sel === key;
         var cls = "card" + (sel ? " selected" : "") + (ui.drag === i ? " dragging" : "") + (ui.drop === i && ui.drag !== i ? " dropT" : "");
-        return '<div class="' + cls + '" data-sel="' + key + '" data-card="' + i + '"' + (ui.editing ? ' draggable="true"' : "") + ' data-cursor="' + (ui.editing ? "" : LABEL[p.opens] || "View project") + '" style="' + (p.hide ? "opacity:.45" : "") + '">' +
+        return '<div class="' + cls + '" data-sel="' + key + '" data-card="' + i + '"' + (ui.editing ? ' draggable="true"' : "") + ' data-cursor="' + (ui.editing ? "" : LABEL[p.opens] || "View project") + '" style="order:' + i + ';' + (p.hide ? "opacity:.45" : "") + '">' +
           '<div class="tile" style="aspect-ratio:' + esc(p.ratio || "463/291") + '">' +
           (p.img ? mediaEl(p.img, p.title + " thumbnail") : '<span class="nm">' + esc(p.title) + "</span>") +
           '<div class="ov"></div>' + (p.hide && ui.editing ? '<span class="hidden-tag">Hidden</span>' : "") +
           (sel ? toolbar([B("replace", "Replace", ' data-path="projects.' + i + '.img"'), "|", B("settings", "Settings", ' data-i="' + i + '"')]) : "") +
           "</div>" +
           '<div class="cap">' + T("projects." + i + ".title", { cls: "ink80", ph: "Title" }) + '<span class="ink25">/</span>' + (!ui.editing && p.opens === "case" && p.case ? metaFaces(p, i) : T("projects." + i + ".meta", { cls: "ink55", ph: "Shipped 2026" })) + "</div></div>";
-      }).join("") + (ui.editing && ci === addCol ? '<button class="ghost" data-act="add-project" style="aspect-ratio:463/291">+ New project</button>' : "") + "</div>";
+      }).join("") + (ui.editing && ci === addCol ? '<button class="ghost" data-act="add-project" style="aspect-ratio:463/291;order:9999">+ New project</button>' : "") + "</div>";
     };
     return '<div class="' + pgc() + '">' +
       T("hero", { tag: "h1", cls: "hero-h serif", ph: "Your headline" }) +
