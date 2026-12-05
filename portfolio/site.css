@@ -214,7 +214,7 @@ button{font:inherit;color:inherit}
   .side .mk{left:-9px}
   .main,.side-open .main{padding:40px 24px 0}
   .hero-h{font-size:40px;line-height:50px;letter-spacing:-1px}
-  .wcols{display:flex;flex-direction:column;gap:32px}
+  .wcols{display:flex;flex-direction:column;align-items:stretch;gap:32px}
   .wcol{display:contents}
   .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .g3{grid-template-columns:1fr}
